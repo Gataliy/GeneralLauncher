@@ -286,6 +286,8 @@
   const STRIP_ROW = 2;
   const MIN_STRIP_H = 48;
   const minRowH = r => (r === STRIP_ROW ? MIN_STRIP_H : MIN_ROW_H);
+  // The layout is changed in the settings tab "Главный экран" (window.hwEditor below), not on the home screen.
+  const EDIT_ON_SCREEN = false;
   const MAX_ROW_H = 260;
   const MAX_OFFSET = 300;
   const RULES = [["always", "Всегда"], ["nav", "При навигации"], ["radar", "При радаре"], ["noRadar", "Кроме радара"]];
@@ -997,6 +999,7 @@
 
   // ---- Вход, выход, перетаскивание и размер ----
   function enterEdit() {
+    if (!EDIT_ON_SCREEN) return false;
     const body = document.body.classList;
     if (body.contains("player-expanded") || body.contains("night-mode")) return false;
     if (typeof state !== "undefined" && typeof state.speedKmh === "number" && state.speedKmh > 0) {
@@ -1249,4 +1252,31 @@
   window.hwIsHidden = id => { const c = cardOf(id); return !!(c && c.hidden); };
   window.hwCardNames = CARD_NAMES;
   window.hwResetLayout = () => { layout = clone(DEFAULT_N); selectedId = null; commit(); };
+  // For the settings tab (settings.js): the same layout, changed without touching the home screen.
+  window.hwEditor = {
+    names: CARD_NAMES,
+    rules: RULES,
+    aligns: ALIGNS,
+    cols: COLS,
+    minSpan: id => MIN_SPAN[id] || 3,
+    // The widest a card can be now: the free columns left in its row.
+    maxSpan: id => { const loc = locate(id); if (!loc || loc.m >= 0) return COLS; return COLS - (rowSpan(layout.rows[loc.r]) - loc.item.span); },
+    get: () => clone(layout),
+    where: id => { const loc = locate(id); return loc ? { r: loc.r, i: loc.i, grouped: loc.m >= 0 } : null; },
+    rule: (id, when) => { const c = cardOf(id); if (!c || id === "player" || !ruleIds.includes(when)) return; c.when = when; commit(); },
+    span: (id, span) => {
+      const loc = locate(id);
+      if (!loc || loc.m >= 0) return;
+      const others = rowSpan(layout.rows[loc.r]) - loc.item.span;
+      const min = MIN_SPAN[id] || 3;
+      loc.item.span = clamp(Math.round(span), min, Math.max(min, COLS - others));
+      commit();
+    },
+    move: (id, dir) => swapItems(id, dir),
+    toRow: (id, r) => { if (r >= 0 && r < layout.rows.length) moveToRow(id, r); },
+    justify: (r, value) => { if (layout.rows[r] && alignIds.includes(value)) { layout.rows[r].justify = value; commit(); } },
+    rowH: (r, h) => { if (layout.rowH[r] != null) { layout.rowH[r] = clamp(Math.round(h), minRowH(r), MAX_ROW_H); commit(); } },
+    hide: (id, hidden) => setCardHidden(id, hidden),
+    reset: () => { layout = clone(DEFAULT_N); selectedId = null; commit(); }
+  };
 })();
