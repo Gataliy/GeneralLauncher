@@ -39,13 +39,14 @@
     const show = player && hero && !document.body.classList.contains("player-expanded") && !document.body.classList.contains("trip-sheet-open");
     el.hidden = !show;
     if (!show) return;
-    const p = player.getBoundingClientRect();
-    const top = p.bottom + 20;
-    const limit = tabs ? tabs.getBoundingClientRect().top - 12 : p.bottom + 120;
+    // The strip is drawn over its cell in the editor layout (hero-widgets.js).
+    const slot = document.getElementById("hw-slot-viz");
+    const p = slot ? slot.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+    if (!slot || p.width < 1) { el.hidden = true; return; }
     el.style.left = p.left + "px";
     el.style.width = p.width + "px";
-    el.style.top = top + "px";
-    el.style.height = Math.max(60, Math.min(100, limit - top)) + "px";
+    el.style.top = p.top + "px";
+    el.style.height = p.height + "px";
     const dpr = window.devicePixelRatio || 1;
     const w = Math.round(p.width * dpr), h = Math.round(el.getBoundingClientRect().height * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }

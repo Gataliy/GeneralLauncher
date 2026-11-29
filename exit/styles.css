@@ -615,6 +615,14 @@ body.hw-edit .hw-edit-bar { display: flex; }
 .hw-edit-bar button { height: 44px; padding: 0 20px; border: 1px solid #ffffff75; border-radius: 22px; background: #14243ee8; color: #fff; font-size: 14px; font-weight: 700; }
 .hw-edit-bar button[data-act="done"] { background: #d9e9fd; color: #202e40; border-color: #d9e9fd; }
 body.hw-edit .hw-card { outline: 2px dashed #ffd84a; outline-offset: 4px; cursor: grab; }
+/* Calendar and visualizer cells: the strips are hidden in edit mode, the cell shows its name instead. */
+.hw-slot { display: block; position: relative; min-width: 0; min-height: 0; }
+/* Default placement of the strip row (the same as the editor default): calendar at columns 1-8, visualizer at 9-20, 58 px high, under the rows at 146 px. */
+.hero-bottom:not(.in-stage) { grid-auto-rows: 58px; }
+#hw-slot-calendar { grid-row: 3; grid-column: 1 / span 8; align-self: stretch; }
+#hw-slot-viz { grid-row: 3; grid-column: 9 / span 12; align-self: stretch; }
+body.hw-edit #home-calendar, body.hw-edit #viz { visibility: hidden; }
+body.hw-edit .hw-slot::before { content: attr(data-label); position: absolute; left: 96px; top: 14px; font-size: 14px; color: #ffe9a6; text-shadow: 0 2px 8px #000; }
 body.hw-edit .hw-card.hw-dragging { outline: 3px solid #ffd84a; box-shadow: 0 18px 50px rgba(0, 0, 0, .5); opacity: .9; }
 
 /* Режим редактирования главной: часы и погода тоже обводятся, у карточек появляется уголок изменения ширины. */
@@ -1275,7 +1283,7 @@ body:not(.player-expanded) .hero-bottom:not(.in-stage) > .hero-clock, body:not(.
 body:not(.player-expanded) .hero-bottom:not(.in-stage) { grid-template-rows: 150px 183px !important; align-content: start !important; }
 
 /* Home: the bottom row (clock, weather, player) is smaller so it no longer crowds the rest of the screen. */
-body:not(.player-expanded) .hero-bottom:not(.in-stage) { grid-template-rows: 150px 150px !important; }
+body:not(.player-expanded) .hero-bottom:not(.in-stage) { grid-template-rows: 146px 146px 58px !important; }
 body:not(.player-expanded) .hero-bottom:not(.in-stage) > .hero-clock, body:not(.player-expanded) .hero-bottom:not(.in-stage) > #weather-widget, body:not(.player-expanded) .hero-bottom:not(.in-stage) > .player-widget { height: 150px !important; min-height: 0 !important; max-height: 150px !important; }
 body:not(.player-expanded) .hero-bottom:not(.in-stage) > .hero-clock .clock { font-size: 56px !important; }
 body:not(.player-expanded) .hero-bottom:not(.in-stage) > #weather-widget .weather-icon { width: 50px !important; height: 50px !important; }

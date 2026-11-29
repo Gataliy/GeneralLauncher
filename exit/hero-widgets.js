@@ -275,11 +275,17 @@
   const KEY = "generic_launcher_hw_layout_v5";
   const KEY_V4 = "generic_launcher_hw_layout_v4";
   const COLS = 20;
-  const EDITABLE = ["state", "nav", "clock", "weather", "player"];
-  const CARD_NAMES = { state: "Состояние автомобиля", nav: "Навигация", clock: "Часы", weather: "Погода" };
-  const MOVABLE = { state: ".hw-state", nav: ".hw-nav", clock: ".hero-clock", weather: "#weather-widget", player: ".player-widget" };
-  const MIN_SPAN = { state: 4, nav: 4, clock: 3, weather: 3, player: 8 };
+  const EDITABLE = ["state", "nav", "clock", "weather", "player", "calendar", "viz"];
+  const CARD_NAMES = { state: "Состояние автомобиля", nav: "Навигация", clock: "Часы", weather: "Погода", calendar: "Календарь · события", viz: "Визуализатор" };
+  const MOVABLE = { state: ".hw-state", nav: ".hw-nav", clock: ".hero-clock", weather: "#weather-widget", player: ".player-widget", calendar: "#hw-slot-calendar", viz: "#hw-slot-viz" };
+  const MIN_SPAN = { state: 4, nav: 4, clock: 3, weather: 3, player: 8, calendar: 4, viz: 4 };
+  // Columns for the strip cards when they are added to an older saved layout.
+  const NEW_SPAN = { calendar: 8, viz: 12 };
   const MIN_ROW_H = 100;
+  // The strip row under the clock, weather and player holds the calendar and the visualizer; it can be lower.
+  const STRIP_ROW = 2;
+  const MIN_STRIP_H = 48;
+  const minRowH = r => (r === STRIP_ROW ? MIN_STRIP_H : MIN_ROW_H);
   const MAX_ROW_H = 260;
   const MAX_OFFSET = 300;
   const RULES = [["always", "Всегда"], ["nav", "При навигации"], ["radar", "При радаре"], ["noRadar", "Кроме радара"]];
@@ -289,15 +295,25 @@
   const DEFAULT = {
     colGap: 14,
     rowGap: 28,
-    rowH: [150, 150],
+    rowH: [146, 146, 58],
     rows: [
       { justify: "start", items: [{ id: "state", span: 8 }, { id: "nav", span: 12 }] },
-      { justify: "start", items: [{ id: "clock", span: 4 }, { id: "weather", span: 4 }, { id: "player", span: 12 }] }
+      { justify: "start", items: [{ id: "clock", span: 4 }, { id: "weather", span: 4 }, { id: "player", span: 12 }] },
+      { justify: "start", items: [{ id: "calendar", span: 8 }, { id: "viz", span: 12 }] }
     ]
   };
   // The heater and fan cards stay hidden by CSS (1.2.508), so the fan is not read from the car.
   const FAN_CARD_SHOWN = false;
   const PLACE_PROPS = ["grid-column", "grid-row", "height", "min-height", "max-height", "transform", "flex", "width", "min-width", "align-self"];
+
+  // Cells for the calendar and the visualizer: the editor places them, and calendar.js and viz.js draw their strips over them.
+  ["calendar", "viz"].forEach(id => {
+    const slot = document.createElement("div");
+    slot.id = "hw-slot-" + id;
+    slot.className = "hw-slot";
+    slot.dataset.label = CARD_NAMES[id];
+    bottomBox.appendChild(slot);
+  });
 
   // Heater cards: a tap toggles the heater, the state comes from the slot bar. They are created here, hidden by default.
   const HEAT_CARDS = [
@@ -434,7 +450,7 @@
     fitRow(row, null);
   }
   function normalize(input) {
-    if (!input || !Array.isArray(input.rows) || input.rows.length !== 2) return null;
+    if (!input || !Array.isArray(input.rows) || input.rows.length < 2 || input.rows.length > 3) return null;
     const seen = new Set();
     const take = c => {
       if (!c || !EDITABLE.includes(c.id) || seen.has(c.id)) return false;
@@ -458,11 +474,22 @@
         return take(it) ? toSingle(it, Number(it.span) || 4) : null;
       }).filter(Boolean)
     }));
-    if (seen.size !== EDITABLE.length) return null;
+    // Layouts saved before the strip row have no calendar and visualizer: they go to the strip row.
+    const missing = EDITABLE.filter(id => !seen.has(id));
+    const migrated = missing.length > 0;
+    if (migrated) {
+      const extra = missing.map(id => toSingle({ id }, NEW_SPAN[id] || 4));
+      if (rows.length < 3) rows.push({ justify: "start", items: extra });
+      else rows[STRIP_ROW].items.push(...extra);
+    }
     const out = {
       colGap: clamp(Math.round(Number(input.colGap) || 0), 0, 60),
       rowGap: clamp(Math.round(Number(input.rowGap) || 0), 0, 80),
-      rowH: [0, 1].map(i => clamp(Math.round(Number(input.rowH && input.rowH[i]) || 150), MIN_ROW_H, MAX_ROW_H)),
+      // An old 150 px row makes room for the strip row only at 146 px: the strip ends at the tabs as before.
+      rowH: rows.map((_, i) => {
+        const h = Math.round(Number(input.rowH && input.rowH[i]) || (i === STRIP_ROW ? 58 : 146));
+        return clamp(migrated && i < STRIP_ROW && h === 150 ? 146 : h, minRowH(i), MAX_ROW_H);
+      }),
       rows
     };
     out.rows.forEach(tidyRow);
@@ -643,7 +670,7 @@
       });
       ["grid-template-rows", "row-gap", "column-gap"].forEach(p => bottomBox.style.removeProperty(p));
     } else {
-      bottomBox.style.setProperty("grid-template-rows", `${layout.rowH[0]}px ${layout.rowH[1]}px`, "important");
+      bottomBox.style.setProperty("grid-template-rows", layout.rowH.map(h => h + "px").join(" "), "important");
       bottomBox.style.setProperty("row-gap", layout.rowGap + "px", "important");
       bottomBox.style.setProperty("column-gap", layout.colGap + "px", "important");
       layout.rows.forEach((row, r) => {
@@ -804,7 +831,7 @@
     switch (act) {
       case "rule": card.when = v; break;
       case "span": cell.span = clamp(cell.span + d, minSpanOf(cell), COLS - (rowSpan(row) - cell.span)); break;
-      case "rowH": layout.rowH[loc.r] = clamp(layout.rowH[loc.r] + d, MIN_ROW_H, MAX_ROW_H); break;
+      case "rowH": layout.rowH[loc.r] = clamp(layout.rowH[loc.r] + d, minRowH(loc.r), MAX_ROW_H); break;
       case "justify": row.justify = v; break;
       case "mode": cell.mode = v; break;
       case "gap": cell.gap = clamp(cell.gap + d, 0, 80); break;
@@ -1023,7 +1050,13 @@
   // The row of a point: the top half or the bottom half of the box (split between the rows).
   function rowAtY(y) {
     const box = bottomBox.getBoundingClientRect();
-    return y < box.top + layout.rowH[0] + layout.rowGap / 2 ? 0 : 1;
+    let top = box.top;
+    for (let r = 0; r < layout.rows.length; r++) {
+      const bottom = top + layout.rowH[r];
+      if (y < bottom + layout.rowGap / 2) return r;
+      top = bottom + layout.rowGap;
+    }
+    return layout.rows.length - 1;
   }
   // Where a dragged card would go: before or after a card, or a slot in a row (before the first item to the right).
   function computeDrop(x, y, id) {
@@ -1093,7 +1126,7 @@
     const dy = event.clientY - resize.y;
     const min = minSpanOf(resize.item);
     resize.item.span = clamp(Math.round(resize.span + dx / unit), min, Math.max(min, COLS - others));
-    layout.rowH[resize.r] = clamp(Math.round(resize.h + dy), MIN_ROW_H, MAX_ROW_H);
+    layout.rowH[resize.r] = clamp(Math.round(resize.h + dy), minRowH(resize.r), MAX_ROW_H);
     apply();
   }
   function finishResize() {

@@ -606,16 +606,14 @@ function placeHomeCalendar() {
   const hidden = !clock || !player || document.body.classList.contains("player-expanded") || document.body.classList.contains("trip-sheet-open");
   card.hidden = hidden;
   if (hidden) return;
-  const c = clock.getBoundingClientRect();
-  const weatherVisible = weather && weather.offsetWidth > 0;
-  const right = weatherVisible ? Math.max(c.right, weather.getBoundingClientRect().right) : c.right;
-  const p = player.getBoundingClientRect();
-  const top = p.bottom + 20;
-  const limit = tabs ? tabs.getBoundingClientRect().top - 12 : p.bottom + 120;
-  card.style.left = c.left + "px";
-  card.style.width = Math.max(0, right - c.left) + "px";
-  card.style.top = top + "px";
-  card.style.height = Math.max(60, Math.min(100, limit - top)) + "px";
+  // The strip is drawn over its cell in the editor layout (hero-widgets.js).
+  const slot = document.getElementById("hw-slot-calendar");
+  const r = slot ? slot.getBoundingClientRect() : null;
+  if (!r || r.width < 1) { card.hidden = true; return; }
+  card.style.left = r.left + "px";
+  card.style.width = r.width + "px";
+  card.style.top = r.top + "px";
+  card.style.height = r.height + "px";
 }
 
 bindCalendar();
