@@ -615,6 +615,30 @@ body.hw-edit .hw-edit-bar { display: flex; }
 .hw-edit-bar button { height: 44px; padding: 0 20px; border: 1px solid #ffffff75; border-radius: 22px; background: #14243ee8; color: #fff; font-size: 14px; font-weight: 700; }
 .hw-edit-bar button[data-act="done"] { background: #d9e9fd; color: #202e40; border-color: #d9e9fd; }
 body.hw-edit .hw-card { outline: 2px dashed #ffd84a; outline-offset: 4px; cursor: grab; }
+/* Calendar and visualizer cells: the strips are hidden in edit mode, the cell shows its name instead. */
+.hw-slot { display: block; position: relative; min-width: 0; min-height: 0; }
+/* Settings tab "Главный экран": schematic of the home screen and the controls of the selected card. */
+.scr-map { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 18px; background: var(--surface-soft); border: 1px solid var(--line); }
+.scr-row-wrap { display: flex; flex-direction: column; gap: 4px; }
+.scr-row-name { font-size: 12px; color: var(--muted); }
+.scr-row { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 6px; }
+.scr-item { min-height: 44px; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 13px; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.scr-item.sel { border: 2px solid var(--accent); }
+.scr-item.off { opacity: .5; border-style: dashed; }
+.scr-item.fixed { color: var(--muted); display: flex; align-items: center; }
+.scr-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.scr-line > span:first-child { font-weight: 600; min-width: 170px; }
+.scr-seg, .scr-step { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.scr-seg button, .scr-step button, .scr-line > button { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.scr-seg button.on, .scr-line > button.on { background: var(--accent-soft, rgba(111, 195, 250, .14)); border-color: var(--accent); font-weight: 600; }
+.scr-seg button:disabled { opacity: .4; }
+.scr-step b { min-width: 84px; text-align: center; font-size: 17px; }
+/* Default placement of the strip row (the same as the editor default): calendar at columns 1-8, visualizer at 9-20, 58 px high, under the rows at 146 px. */
+.hero-bottom:not(.in-stage) { grid-auto-rows: 58px; }
+#hw-slot-calendar { grid-row: 3; grid-column: 1 / span 8; align-self: stretch; }
+#hw-slot-viz { grid-row: 3; grid-column: 9 / span 12; align-self: stretch; }
+body.hw-edit #home-calendar, body.hw-edit #viz { visibility: hidden; }
+body.hw-edit .hw-slot::before { content: attr(data-label); position: absolute; left: 96px; top: 14px; font-size: 14px; color: #ffe9a6; text-shadow: 0 2px 8px #000; }
 body.hw-edit .hw-card.hw-dragging { outline: 3px solid #ffd84a; box-shadow: 0 18px 50px rgba(0, 0, 0, .5); opacity: .9; }
 
 /* Режим редактирования главной: часы и погода тоже обводятся, у карточек появляется уголок изменения ширины. */
@@ -1275,7 +1299,7 @@ body:not(.player-expanded) .hero-bottom:not(.in-stage) > .hero-clock, body:not(.
 body:not(.player-expanded) .hero-bottom:not(.in-stage) { grid-template-rows: 150px 183px !important; align-content: start !important; }
 
 /* Home: the bottom row (clock, weather, player) is smaller so it no longer crowds the rest of the screen. */
-body:not(.player-expanded) .hero-bottom:not(.in-stage) { grid-template-rows: 150px 150px !important; }
+body:not(.player-expanded) .hero-bottom:not(.in-stage) { grid-template-rows: 146px 146px 58px !important; }
 body:not(.player-expanded) .hero-bottom:not(.in-stage) > .hero-clock, body:not(.player-expanded) .hero-bottom:not(.in-stage) > #weather-widget, body:not(.player-expanded) .hero-bottom:not(.in-stage) > .player-widget { height: 150px !important; min-height: 0 !important; max-height: 150px !important; }
 body:not(.player-expanded) .hero-bottom:not(.in-stage) > .hero-clock .clock { font-size: 56px !important; }
 body:not(.player-expanded) .hero-bottom:not(.in-stage) > #weather-widget .weather-icon { width: 50px !important; height: 50px !important; }

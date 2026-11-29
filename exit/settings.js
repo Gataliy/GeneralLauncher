@@ -9,6 +9,7 @@
     { id: "look", title: "Внешний вид" },
     { id: "wallpapers", title: "Обои" },
     { id: "cards", title: "Карточки" },
+    { id: "screen", title: "Главный экран" },
     { id: "viz", title: "Визуализатор" },
     { id: "about", title: "О программе" }
   ];
@@ -36,6 +37,7 @@
     if (tab === "look") renderLook();
     if (tab === "wallpapers") renderWallpapers();
     if (tab === "cards") renderCards();
+    if (tab === "screen") renderScreen();
     if (tab === "viz") renderViz();
     if (tab === "about") renderAbout();
   }
@@ -319,6 +321,73 @@
     };
     place();
   }
+  // "Главный экран": схема карточек и настройки выбранной карточки. Меняет раскладку через window.hwEditor (hero-widgets.js).
+  let screenSel = null;
+  function renderScreen() {
+    const api = window.hwEditor;
+    if (!api) { body.innerHTML = '<p class="set-note">Редактор главного экрана недоступен.</p>'; return; }
+    const lay = api.get();
+    const label = id => api.names[id] || (id === "player" ? "Плеер" : id);
+    // Only plain cards can be selected; cards inside a group are shown as text on the schematic.
+    const selectable = [];
+    lay.rows.forEach(rw => rw.items.forEach(it => { if (!it.group) selectable.push(it.id); }));
+    if (!selectable.includes(screenSel)) screenSel = selectable[0] || null;
+    const where = screenSel ? api.where(screenSel) : null;
+    const r = where ? where.r : -1;
+    const row = r >= 0 ? lay.rows[r] : null;
+    const card = row ? row.items.find(it => !it.group && it.id === screenSel) : null;
+    const isPlayer = screenSel === "player";
+    const rowsHtml = lay.rows.map((rw, ri) => {
+      const cells = rw.items.map(it => {
+        const width = `grid-column: span ${it.span}`;
+        if (it.group) return `<span class="scr-item fixed" style="${width}">${it.members.map(m => label(m.id)).join(" · ")}</span>`;
+        return `<button type="button" class="scr-item${it.id === screenSel ? " sel" : ""}${it.hidden ? " off" : ""}" data-sel="${it.id}" style="${width}">${label(it.id)}</button>`;
+      }).join("");
+      return `<div class="scr-row-wrap"><span class="scr-row-name">Ряд ${ri + 1}</span><div class="scr-row" style="height:${Math.max(44, Math.round(lay.rowH[ri] * 0.34))}px">${cells}</div></div>`;
+    }).join("");
+    let panel = '<p class="set-note">В этом ряду нет карточек для настройки.</p>';
+    if (card) {
+      const last = row.items.length - 1;
+      const i = row.items.indexOf(card);
+      const hidden = !!card.hidden;
+      panel = [
+        isPlayer ? "" : `<div class="set-row scr-line"><span>Показывать</span><span class="scr-seg">${api.rules.map(([v, t]) => `<button type="button" data-rule="${v}" class="${card.when === v ? "on" : ""}">${t}</button>`).join("")}</span></div>`,
+        `<div class="set-row scr-line"><span>Ширина, колонок</span><span class="scr-step"><button type="button" data-span="-1"${card.span <= api.minSpan(screenSel) ? " disabled" : ""}>−</button><b>${card.span}</b><button type="button" data-span="1"${card.span >= api.maxSpan(screenSel) ? " disabled" : ""}>+</button></span></div>`,
+        `<div class="set-row scr-line"><span>Порядок в ряду</span><span class="scr-seg"><button type="button" data-move="-1"${i === 0 ? " disabled" : ""}>◀ раньше</button><button type="button" data-move="1"${i === last ? " disabled" : ""}>позже ▶</button></span></div>`,
+        `<div class="set-row scr-line"><span>Ряд</span><span class="scr-seg"><button type="button" data-torow="${r - 1}"${r === 0 ? " disabled" : ""}>▲ выше</button><button type="button" data-torow="${r + 1}"${r >= lay.rows.length - 1 ? " disabled" : ""}>▼ ниже</button></span></div>`,
+        `<div class="set-row scr-line"><span>Расположение в ряду</span><span class="scr-seg">${api.aligns.map(([v, t]) => `<button type="button" data-justify="${v}" class="${row.justify === v ? "on" : ""}">${t}</button>`).join("")}</span></div>`,
+        `<div class="set-row scr-line"><span>Высота ряда</span><span class="scr-step"><button type="button" data-rowh="-10">−</button><b>${lay.rowH[r]} px</b><button type="button" data-rowh="10">+</button></span></div>`,
+        isPlayer ? "" : `<div class="set-row scr-line"><span>Скрыть карточку</span><button type="button" data-hide class="${hidden ? "on" : ""}">${hidden ? "Скрыта" : "Показана"}</button></div>`
+      ].join("");
+    }
+    body.innerHTML = `
+      <div class="set-group">
+        <p class="set-note">Нажмите карточку на схеме и настройте её. Изменения сразу видны на главном экране.</p>
+        <div class="scr-map">${rowsHtml}</div>
+      </div>
+      <div class="set-group">
+        <p class="set-note"><b>${card ? label(screenSel) : "Нет карточек"}</b></p>
+        ${panel}
+      </div>
+      <div class="set-row"><button type="button" data-act="reset">Сбросить раскладку</button></div>`;
+    body.querySelectorAll("[data-sel]").forEach(b => b.addEventListener("click", () => { screenSel = b.dataset.sel; renderScreen(); }));
+    if (!card) return;
+    body.querySelectorAll("[data-rule]").forEach(b => b.addEventListener("click", () => { api.rule(screenSel, b.dataset.rule); renderScreen(); }));
+    body.querySelectorAll("[data-span]").forEach(b => b.addEventListener("click", () => { api.span(screenSel, card.span + Number(b.dataset.span)); renderScreen(); }));
+    body.querySelectorAll("[data-move]").forEach(b => b.addEventListener("click", () => { api.move(screenSel, Number(b.dataset.move)); renderScreen(); }));
+    body.querySelectorAll("[data-torow]").forEach(b => b.addEventListener("click", () => { api.toRow(screenSel, Number(b.dataset.torow)); renderScreen(); }));
+    body.querySelectorAll("[data-justify]").forEach(b => b.addEventListener("click", () => { api.justify(r, b.dataset.justify); renderScreen(); }));
+    body.querySelectorAll("[data-rowh]").forEach(b => b.addEventListener("click", () => { api.rowH(r, lay.rowH[r] + Number(b.dataset.rowh)); renderScreen(); }));
+    const hideButton = body.querySelector("[data-hide]");
+    if (hideButton) hideButton.addEventListener("click", () => { api.hide(screenSel, !card.hidden); renderScreen(); });
+    const reset = body.querySelector('[data-act="reset"]');
+    let armed = false;
+    reset.addEventListener("click", () => {
+      if (!armed) { armed = true; reset.textContent = "Нажмите ещё раз, чтобы сбросить"; setTimeout(() => { armed = false; reset.textContent = "Сбросить раскладку"; }, 3000); return; }
+      api.reset(); renderScreen();
+    });
+  }
+
   // Visualizer styles: the same list as the long press on the visualizer (viz.js).
   function renderViz() {
     resetArmed = false;
