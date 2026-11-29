@@ -36,17 +36,6 @@ function trackToastElement() {
   return toast;
 }
 
-function showTrackToast(title, artist, picture) {
-  const toast = trackToastElement();
-  toast.querySelector(".tt-title").textContent = title;
-  toast.querySelector(".tt-artist").textContent = artist || "";
-  const url = typeof musicArtworkUrl === "function" ? musicArtworkUrl(picture) : "";
-  toast.querySelector(".tt-art").style.backgroundImage = url ? `url("${url}")` : "";
-  toast.classList.add("show");
-  clearTimeout(trackToastTimer);
-  trackToastTimer = setTimeout(hideTrackToast, 6000);
-}
-
 function hideTrackToast() {
   clearTimeout(trackToastTimer);
   const toast = document.getElementById("track-toast");

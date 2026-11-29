@@ -94,12 +94,6 @@ function tiggoEnabled() {
   try { return localStorage.getItem(TIGGO_HOME_KEY) === "1"; } catch { return false; }
 }
 
-function setTiggoEnabled(on) {
-  try { localStorage.setItem(TIGGO_HOME_KEY, on ? "1" : "0"); } catch { /* best effort */ }
-  tiggoState.view = "home";
-  renderTiggoMode();
-}
-
 // Shows the Tiggo home (view "home") or the classic dashboard with its slot pages (view "classic").
 function renderTiggoMode() {
   const enabled = tiggoEnabled();
@@ -194,25 +188,6 @@ function setArc(id, fraction) {
   if (!el) return;
   const share = Math.min(1, Math.max(0, fraction || 0));
   el.style.strokeDashoffset = String(100 * (1 - share));
-}
-
-function renderTiggoApps() {
-  const box = document.getElementById("tg-apps");
-  if (!box) return;
-  const apps = (state.pages.apps || []).filter(slot => slot?.type === "app").slice(0, 5);
-  box.replaceChildren(...(apps.length ? apps : [{ type: "empty" }]).map(slot => {
-    const tile = document.createElement("button");
-    tile.type = "button";
-    tile.className = "tg-app";
-    if (slot.type !== "app") {
-      tile.disabled = true;
-      tile.innerHTML = `<span class="tg-app-icon">+</span><span>Добавить в приложения</span>`;
-    } else {
-      tile.innerHTML = `<span class="tg-app-icon">${escapeHtml((slot.label || slot.packageName || "A").charAt(0).toUpperCase())}</span><span>${escapeHtml(slot.label || slot.packageName)}</span>`;
-      tile.addEventListener("click", () => setTimeout(() => bridge.runApp(slot.packageName), 0));
-    }
-    return tile;
-  }));
 }
 
 function initTiggoHome() {
