@@ -893,20 +893,11 @@ body.player-expanded #open-settings { display: none !important; }
 .slot-menu button { height: 48px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--text); font-size: 17px; text-align: left; padding: 0 16px; cursor: pointer; }
 .slot-menu button.danger { color: #ff8a9a; }
 
-/* Уведомление о смене песни и полоса радара сверху (tracktoast.js) */
-#track-toast { position: fixed; left: 50%; top: 18px; z-index: 1000; width: min(520px, calc(100vw - 32px)); height: 72px; display: flex; align-items: center; gap: 14px; padding: 0 22px 0 10px; border-radius: 999px; background: #000; color: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); cursor: pointer; transform: translate(-50%, -140%); opacity: 0; pointer-events: none; transition: transform .35s ease, opacity .35s ease; box-sizing: border-box; }
-#track-toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
-#track-toast .tt-art { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 14px; background: linear-gradient(135deg, #ff7a59, #8a3ffc) center / cover no-repeat; }
-#track-toast .tt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-#track-toast .tt-title { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#track-toast .tt-artist { font-size: 14px; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:root[data-theme="light"] #track-toast { background: #fff; color: #111827; box-shadow: 0 10px 30px rgba(20, 40, 70, .18); border: 1px solid rgba(20, 40, 70, .12); }
-:root[data-theme="light"] #track-toast .tt-artist { opacity: .6; }
+/* Полоса радара сверху (tracktoast.js) */
 #radar-strip { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 1000; height: 52px; min-width: 240px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0 22px; border-radius: 22px; background: rgba(2, 6, 12, .78); border: 1px solid rgba(255, 255, 255, .22); color: #eaf2ff; font-size: 20px; pointer-events: none; }
 #radar-strip[hidden] { display: none; }
 #radar-strip .ns-radar { color: #ff9d4d; border: 1px solid #ff9d4d; border-radius: 12px; padding: 4px 12px; white-space: nowrap; }
 :root[data-theme="light"] #radar-strip { background: rgba(255, 255, 255, .95); color: #13243a; border-color: rgba(31, 116, 184, .25); }
-body.radar-only #track-toast { opacity: 0; transform: translate(-50%, -140%); pointer-events: none; }
 body.radar-only .car-anim { top: 86px; }
 
 /* Состояние автомобиля: заголовки групп */
@@ -1088,12 +1079,8 @@ body:not(.player-expanded) .hero-bottom:not(.in-stage) > .hero-clock { justify-c
 /* Top row: track pill, radar pill, in one centred row at the top edge (above the cards). */
 #top-pills { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; gap: 12px; align-items: flex-start; pointer-events: none; }
 #top-pills > * { position: static !important; transform: none !important; left: auto !important; top: auto !important; margin: 0; }
-#top-pills #track-toast:not(.show) { display: none; }
-#top-pills #track-toast.show { pointer-events: auto; }
-#top-pills #track-toast, #top-pills #radar-strip { border-top: 0; border-radius: 0 0 14px 14px; }
-#top-pills #track-toast { height: 60px; width: auto; max-width: min(460px, 44vw); }
+#top-pills #radar-strip { border-top: 0; border-radius: 0 0 14px 14px; }
 #top-pills #radar-strip:not([hidden]) { display: inline-flex; align-items: center; }
-body.radar-only #track-toast { opacity: 1 !important; }
 /* Cover mode hides the home-port cards (navigation, rings, car state, trip); the cover has its own layout. */
 body.player-expanded .hero-widgets, body.player-expanded .hw-trip, body.player-expanded .hw-rings-col { display: none !important; }
 
@@ -1164,14 +1151,8 @@ body.home-port .hero-bottom:not(.in-stage) > .hw-nav .hw-gauge-speed .hw-num { p
 
 /* Top pills: compact, hang from the top edge, as in the approved pill mockup (track, radar, state). */
 #top-pills { gap: 8px !important; }
-#top-pills #track-toast { height: 32px !important; max-width: min(420px, 40vw) !important; padding: 0 14px !important; gap: 0 !important; border-radius: 0 0 12px 12px !important; border: 1px solid rgba(111, 195, 250, .55) !important; border-top: 0 !important; background: rgba(2, 6, 12, .86) !important; box-shadow: none !important; color: #9fd4ff !important; }
-#top-pills #track-toast .tt-art, #top-pills #track-toast .tt-artist { display: none !important; }
-#top-pills #track-toast .tt-text { flex: 0 1 auto; min-width: 0; }
-#top-pills #track-toast .tt-title { font-size: 14px !important; font-weight: 500 !important; color: #9fd4ff; }
 #top-pills #radar-strip { height: 32px !important; min-width: 0 !important; padding: 0 12px !important; font-size: 14px !important; border-radius: 0 0 12px 12px !important; border: 1px solid rgba(255, 157, 77, .55) !important; border-top: 0 !important; background: rgba(2, 6, 12, .86) !important; color: #ff9d4d !important; }
 #top-pills #radar-strip .ns-radar { border: 0 !important; padding: 0 !important; font-size: 14px; }
-:root[data-theme="light"] #top-pills #track-toast { background: rgba(255, 255, 255, .95) !important; color: #1f6fd6 !important; border-color: rgba(31, 111, 214, .4) !important; box-shadow: none !important; }
-:root[data-theme="light"] #top-pills #track-toast .tt-title { color: #1f6fd6; }
 
 /* Top state pill (windows and trunk closed): green, compact, no animation. */
 #top-pills .state-pill { height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 0 0 12px 12px; border: 1px solid rgba(111, 227, 154, .6); border-top: 0; background: rgba(2, 6, 12, .86); color: #6fe39a; font-size: 14px; white-space: nowrap; pointer-events: none; animation: none; transition: none; }
