@@ -1098,6 +1098,9 @@ body.player-expanded .hero-widgets, body.player-expanded .hw-trip, body.player-e
 .forecast-temp b { color: var(--text); font-weight: 600; }
 .forecast-note { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
 :root[data-theme="light"] .forecast-sheet { background: rgba(20, 30, 50, .3); }
+/* The 10-day forecast card follows the light launcher theme (it stayed dark on a light screen). */
+:root[data-theme="light"] #forecast-sheet .forecast-card { background: #f5f6f8; color: var(--text); border-color: var(--line); box-shadow: 0 16px 50px rgba(27, 38, 64, .18); }
+:root[data-theme="light"] #forecast-sheet .forecast-row, :root[data-theme="light"] #forecast-sheet .forecast-now { border-bottom-color: var(--line); }
 
 /* Home port, fitted to the car screen height (about 720 px): top row clock / weather / trip, the player under them, then navigation, fuel and battery, car state. */
 .hero-bottom:not(.in-stage) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) !important; grid-template-rows: 124px 132px !important; }
