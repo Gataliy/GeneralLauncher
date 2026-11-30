@@ -27,7 +27,7 @@
   const MAIL_FOLDERS = [["all", "Все"], ["inbox", "Входящие"], ["sent", "Исходящие"]];
 
   const STYLE = `
-  body:not(.player-expanded) #open-google-hub { transform: translateY(25px); }
+  body:not(.player-expanded) #open-google-hub { transform: translateY(45px); }
   body.player-expanded #open-google-hub { display: none !important; }
   #google-hub-sheet { padding-bottom: var(--safe-bottom); }
   .gh-card { width: min(760px, 100%); max-height: min(680px, calc(100vh - 48px - var(--safe-bottom))); display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 20px; border: 1px solid var(--line); border-radius: 28px; background: #0b1622; color: var(--text); }
