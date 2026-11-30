@@ -715,8 +715,6 @@
   let resize = null;     // { item, r, x, y, span, h, node }
   let pressTimer = null;
   let suppressClickUntil = 0;
-  let resetArmed = false;
-  let resetTimer = null;
 
   // Every change: tidy the rows, apply to the page, save, redraw the panel, the inspector and the card labels.
   function commit() {
@@ -1019,8 +1017,6 @@
     press = null;
     selectedId = null;
     closeMenu();
-    resetArmed = false;
-    clearTimeout(resetTimer);
     resetButton.textContent = "Сбросить";
     panel.classList.remove("open");
     document.body.classList.remove("hw-edit");
@@ -1034,19 +1030,17 @@
     if (act === "done") exitEdit();
     if (act === "cards") { renderPanel(); panel.classList.toggle("open"); }
     if (act === "reset") {
-      if (!resetArmed) {
-        resetArmed = true;
-        resetButton.textContent = "Точно сбросить?";
-        resetTimer = setTimeout(() => { resetArmed = false; resetButton.textContent = "Сбросить"; }, 3000);
-        return;
-      }
-      clearTimeout(resetTimer);
-      resetArmed = false;
-      resetButton.textContent = "Сбросить";
-      panel.classList.remove("open");
-      selectedId = null;
-      layout = clone(DEFAULT_N);
-      commit();
+      confirmAction({
+        title: "Сбросить расположение карточек?",
+        text: "Карточки вернутся на свои места.",
+        label: "Сбросить",
+        action: () => {
+          panel.classList.remove("open");
+          selectedId = null;
+          layout = clone(DEFAULT_N);
+          commit();
+        }
+      });
     }
   });
 

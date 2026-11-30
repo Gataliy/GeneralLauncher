@@ -114,10 +114,12 @@
       backdrop.remove();
       if (button.dataset.act === "replace") openSheet(i);
       else if (button.dataset.act === "delete") {
-        apps[i] = null;
-        save();
-        render();
-        showToast("Плитка очищена");
+        confirmAction({
+          title: "Убрать из плитки?",
+          text: "Плитка станет пустой.",
+          label: "Удалить",
+          action: () => { apps[i] = null; save(); render(); showToast("Плитка очищена"); }
+        });
       }
     });
   }

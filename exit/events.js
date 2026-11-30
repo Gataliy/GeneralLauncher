@@ -200,3 +200,22 @@ function noteSpeed(data) {
   const number = Number(value);
   if (value !== null && value !== "" && Number.isFinite(number)) state.speedKmh = number;
 }
+
+// Confirmation before a removal or a reset: a small dialog with Cancel and one red action.
+// title and text go into the page as HTML, so pass escaped text only.
+function confirmAction({ title, text, label, action }) {
+  document.querySelectorAll(".confirm-backdrop").forEach(node => node.remove());
+  const box = document.createElement("div");
+  box.className = "confirm-backdrop";
+  box.innerHTML = `<div class="confirm-sheet" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h3 id="confirm-title">${title}</h3>
+      <p>${text}</p>
+      <div class="confirm-actions"><button type="button" data-confirm-cancel>Отмена</button><button type="button" class="danger" data-confirm-ok>${label}</button></div>
+    </div>`;
+  box.addEventListener("click", event => {
+    if (event.target === box || event.target.closest("[data-confirm-cancel]")) box.remove();
+  });
+  box.querySelector("[data-confirm-ok]").addEventListener("click", () => { box.remove(); action(); });
+  document.body.appendChild(box);
+  box.querySelector("[data-confirm-cancel]").focus();
+}

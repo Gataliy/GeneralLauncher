@@ -284,8 +284,16 @@ function ensureCalendarSheet() {
     }
     const del = target.closest("[data-del]");
     if (del) {
-      writeEvents(readEvents().filter(item => item.id !== del.dataset.del));
-      renderCalendar();
+      const item = readEvents().find(entry => entry.id === del.dataset.del);
+      confirmAction({
+        title: "Удалить событие?",
+        text: item ? `«${escapeText(item.title || "")}» пропадёт из календаря лаунчера.` : "Событие пропадёт из календаря лаунчера.",
+        label: "Удалить",
+        action: () => {
+          writeEvents(readEvents().filter(entry => entry.id !== del.dataset.del));
+          renderCalendar();
+        }
+      });
     }
   });
   sheet.addEventListener("submit", event => {

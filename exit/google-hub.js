@@ -84,7 +84,6 @@
   let mailFolder = "all";
   let newsSource = "all";
   let openReplyId = "";      // письмо, у которого открыт ответ
-  let confirmDeleteId = "";  // письмо, которое ждёт второго нажатия «Точно удалить»
   let confirmSendId = "";    // письмо, у которого ждём второго нажатия «Точно отправить»
   const replyDrafts = {};    // черновики ответов по письмам, чтобы не терялись при обновлении списка
 
@@ -395,8 +394,7 @@
       row.appendChild(text);
       const actions = element("div", "gh-item-actions");
       actions.appendChild(button("gh-reply gh-mail-action", "Ответить", threadId));
-      const askDelete = confirmDeleteId === threadId;
-      const del = button("gh-delete gh-mail-action" + (askDelete ? " danger" : ""), askDelete ? "Точно удалить" : "Удалить", threadId);
+      const del = button("gh-delete gh-mail-action", "Удалить", threadId);
       actions.appendChild(del);
       row.appendChild(actions);
       if (openReplyId === threadId) {
@@ -527,7 +525,6 @@
   async function deleteMail(threadId) {
     if (!threadId) return;
     if (moving()) { setNote("На ходу письма не удаляем.", true); return; }
-    confirmDeleteId = "";
     if (openReplyId === threadId) openReplyId = "";
     await run("Удаляем письмо…", { action: "deleteMail", threadId });
   }
@@ -595,8 +592,13 @@
       const del = target.closest(".gh-delete");
       if (del) {
         const id = del.dataset.thread;
-        if (confirmDeleteId !== id) { confirmDeleteId = id; render(); return; }
-        deleteMail(id);
+        const subject = del.closest(".gh-mail-row")?.querySelector(".gh-item-title")?.textContent || "";
+        confirmAction({
+          title: "Удалить письмо?",
+          text: `«${escapeText(subject)}» будет удалено.`,
+          label: "Удалить",
+          action: () => deleteMail(id)
+        });
         return;
       }
       const send = target.closest(".gh-send");
