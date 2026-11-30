@@ -1949,3 +1949,8 @@ body.player-expanded #player-stage .hero-bottom.in-stage > #hw-slot-apps { grid-
 .confirm-actions button { flex: 1; min-height: 52px; border-radius: 16px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-weight: 600; }
 .confirm-actions .danger { background: #c62828; border-color: transparent; color: #fff; }
 :root[data-theme="light"] .confirm-sheet { background: #fff; color: #1b2640; box-shadow: 0 18px 40px rgba(27, 38, 64, .22); }
+
+/* Clock digits roll when the time changes (clock.js: rollDigit). */
+.clock-roll { display: inline-block; height: 1em; line-height: 1em; overflow: hidden; vertical-align: bottom; }
+.clock-roll-col { display: flex; flex-direction: column; }
+.clock-roll-col > span { display: block; height: 1em; line-height: 1em; }
