@@ -41,9 +41,48 @@ window.JctInsets = function (left, top, right, bottom) {
 
 function showToast(message, duration = 1900) {
   const toast = document.getElementById("toast");
+  toast.classList.remove("toast-card");
   toast.textContent = message;
   toast.classList.add("visible");
   clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => toast.classList.remove("visible"), duration);
+}
+
+// Toast with a state tone (warning or error): a pill with an icon, and with a description it opens into a card.
+// Only the wallpaper messages use it; every other caller keeps showToast's plain pill.
+// The gooey filter for the card, made once from script (the page markup is not touched).
+function ensureToastGoo() {
+  if (document.getElementById("toast-goo")) return;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("width", "0");
+  svg.setAttribute("height", "0");
+  svg.setAttribute("aria-hidden", "true");
+  svg.style.position = "absolute";
+  svg.innerHTML = '<defs><filter id="toast-goo" x="-20%" y="-40%" width="140%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/><feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -10" result="g"/><feComposite in="SourceGraphic" in2="g" operator="atop"/></filter></defs>';
+  document.body.appendChild(svg);
+}
+
+function showToastCard(title, { tone = "warning", description = "", duration = 3000 } = {}) {
+  const toast = document.getElementById("toast");
+  ensureToastGoo();
+  toast.classList.add("toast-card");
+  toast.dataset.tone = tone;
+  toast.innerHTML = '<div class="toast-wrap"><div class="toast-head"><span class="toast-ico" aria-hidden="true"></span><span class="toast-title"></span></div><div class="toast-body"><p class="toast-desc"></p></div></div>';
+  toast.querySelector(".toast-ico").textContent = tone === "error" ? "×" : "!";
+  toast.querySelector(".toast-title").textContent = title;
+  toast.querySelector(".toast-desc").textContent = description;
+  const wrap = toast.querySelector(".toast-wrap");
+  wrap.style.width = toast.querySelector(".toast-head").offsetWidth + "px";
+  toast.classList.remove("open");
+  toast.classList.add("visible");
+  clearTimeout(state.toastTimer);
+  clearTimeout(state.toastOpenTimer);
+  if (description) {
+    state.toastOpenTimer = setTimeout(() => {
+      toast.classList.add("open");
+      wrap.style.width = Math.min(380, window.innerWidth - 40) + "px";
+    }, 150);
+  }
   state.toastTimer = setTimeout(() => toast.classList.remove("visible"), duration);
 }
 
