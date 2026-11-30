@@ -25,8 +25,6 @@
   document.body.appendChild(sheet);
   const body = sheet.querySelector(".set-body");
   let tab = "look";
-  let resetArmed = false;
-  let resetTimer = null;
 
   function themeChoice() {
     try { return localStorage.getItem("generic_launcher_theme_manual_v1") || "auto"; } catch (e) { return "auto"; }
@@ -381,16 +379,16 @@
     const hideButton = body.querySelector("[data-hide]");
     if (hideButton) hideButton.addEventListener("click", () => { api.hide(screenSel, !card.hidden); renderScreen(); });
     const reset = body.querySelector('[data-act="reset"]');
-    let armed = false;
-    reset.addEventListener("click", () => {
-      if (!armed) { armed = true; reset.textContent = "Нажмите ещё раз, чтобы сбросить"; setTimeout(() => { armed = false; reset.textContent = "Сбросить раскладку"; }, 3000); return; }
-      api.reset(); renderScreen();
-    });
+    reset.addEventListener("click", () => confirmDialog({
+      title: "Сбросить раскладку?",
+      text: "Карточки вернутся на свои места и к размерам по умолчанию.",
+      label: "Сбросить",
+      action: () => { api.reset(); renderScreen(); }
+    }));
   }
 
   // Visualizer styles: the same list as the long press on the visualizer (viz.js).
   function renderViz() {
-    resetArmed = false;
     body.innerHTML = `
       <div class="set-group">
         <p class="set-note">Визуализатор под музыкой. Коротким тапом по нему переключается стиль, долгим нажатием открывается список.</p>
@@ -401,8 +399,25 @@
       body.querySelectorAll("[data-viz]").forEach(b => b.classList.toggle("on", b === button));
     }));
   }
+  // Confirmation before an irreversible reset: a small dialog over the settings sheet.
+  function confirmDialog({ title, text, label, action }) {
+    document.querySelectorAll(".confirm-backdrop").forEach(node => node.remove());
+    const box = document.createElement("div");
+    box.className = "confirm-backdrop";
+    box.innerHTML = `<div class="confirm-sheet" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+        <h3 id="confirm-title">${title}</h3>
+        <p>${text}</p>
+        <div class="confirm-actions"><button type="button" data-confirm-cancel>Отмена</button><button type="button" class="danger" data-confirm-ok>${label}</button></div>
+      </div>`;
+    box.addEventListener("click", event => {
+      if (event.target === box || event.target.closest("[data-confirm-cancel]")) box.remove();
+    });
+    box.querySelector("[data-confirm-ok]").addEventListener("click", () => { box.remove(); action(); });
+    document.body.appendChild(box);
+    box.querySelector("[data-confirm-cancel]").focus();
+  }
+
   function renderAbout() {
-    resetArmed = false;
     const from = window.LAUNCHER_FROM_UPDATE;
     body.innerHTML = `
       <div class="set-group">
@@ -415,7 +430,7 @@
         <button type="button" class="set-link" data-act="tour"><span>Показать обучение</span><i>›</i></button>
         <button type="button" class="set-link danger" data-act="reset-all"><span>Сбросить все настройки</span><i>›</i></button>
       </div>
-      <p class="set-note">Сбрасываются раскладка, карточки, обои, избранное, тема и слоты. Нужно нажать дважды.</p>`;
+      <p class="set-note">Сбрасываются раскладка, карточки, обои, избранное, тема и слоты. Перед сбросом попросит подтверждение.</p>`;
     body.querySelector('[data-act="check-update"]').addEventListener("click", checkUpdateClicked);
     const dropButton = body.querySelector('[data-act="drop-update"]');
     if (dropButton) dropButton.addEventListener("click", () => { dropUpdate(); location.reload(); });
@@ -423,20 +438,17 @@
       sheet.hidden = true;
       if (typeof window.startTutorial === "function") window.startTutorial();
     });
-    body.querySelector('[data-act="reset-all"]').addEventListener("click", event => {
-      const button = event.currentTarget.querySelector("span");
-      if (!resetArmed) {
-        resetArmed = true;
-        button.textContent = "Точно сбросить всё?";
-        clearTimeout(resetTimer);
-        resetTimer = setTimeout(() => { resetArmed = false; button.textContent = "Сбросить все настройки"; }, 3000);
-        return;
+    body.querySelector('[data-act="reset-all"]').addEventListener("click", () => confirmDialog({
+      title: "Сбросить все настройки?",
+      text: "Сбросятся раскладка, карточки, обои, избранное, тема и слоты. Приложение перезагрузится.",
+      label: "Сбросить всё",
+      action: () => {
+        try {
+          Object.keys(localStorage).filter(key => key.startsWith("generic_launcher_")).forEach(key => localStorage.removeItem(key));
+        } catch (e) { /* nothing more to do */ }
+        location.reload();
       }
-      try {
-        Object.keys(localStorage).filter(key => key.startsWith("generic_launcher_")).forEach(key => localStorage.removeItem(key));
-      } catch (e) { /* nothing more to do */ }
-      location.reload();
-    });
+    }));
   }
 
   sheet.querySelector(".set-tabs").addEventListener("click", event => {
