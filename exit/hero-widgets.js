@@ -297,7 +297,7 @@
   const DEFAULT = {
     colGap: 14,
     rowGap: 28,
-    rowH: [146, 146, 58],
+    rowH: [146, 146, 60],
     rows: [
       { justify: "start", items: [{ id: "state", span: 8 }, { id: "nav", span: 12 }] },
       { justify: "start", items: [{ id: "clock", span: 4 }, { id: "weather", span: 4 }, { id: "player", span: 12 }] },
@@ -489,7 +489,7 @@
       rowGap: clamp(Math.round(Number(input.rowGap) || 0), 0, 80),
       // An old 150 px row makes room for the strip row only at 146 px: the strip ends at the tabs as before.
       rowH: rows.map((_, i) => {
-        const h = Math.round(Number(input.rowH && input.rowH[i]) || (i === STRIP_ROW ? 58 : 146));
+        const h = Math.round(Number(input.rowH && input.rowH[i]) || (i === STRIP_ROW ? 60 : 146));
         return clamp(migrated && i < STRIP_ROW && h === 150 ? 146 : h, minRowH(i), MAX_ROW_H);
       }),
       rows
