@@ -633,8 +633,8 @@ body.hw-edit .hw-card { outline: 2px dashed #ffd84a; outline-offset: 4px; cursor
 .scr-seg button.on, .scr-line > button.on { background: var(--accent-soft, rgba(111, 195, 250, .14)); border-color: var(--accent); font-weight: 600; }
 .scr-seg button:disabled { opacity: .4; }
 .scr-step b { min-width: 84px; text-align: center; font-size: 17px; }
-/* Default placement of the strip row (the same as the editor default): calendar at columns 1-8, visualizer at 9-20, 58 px high, under the rows at 146 px. */
-.hero-bottom:not(.in-stage) { grid-auto-rows: 58px; }
+/* Default placement of the strip row (the same as the editor default): calendar at columns 1-8, visualizer at 9-20, 60 px high, under the rows at 146 px. */
+.hero-bottom:not(.in-stage) { grid-auto-rows: 60px; }
 #hw-slot-calendar { grid-row: 3; grid-column: 1 / span 8; align-self: stretch; }
 #hw-slot-viz { grid-row: 3; grid-column: 9 / span 12; align-self: stretch; }
 body.hw-edit #home-calendar, body.hw-edit #viz { visibility: hidden; }
@@ -1299,7 +1299,7 @@ body:not(.player-expanded) .hero-bottom:not(.in-stage) > .hero-clock, body:not(.
 body:not(.player-expanded) .hero-bottom:not(.in-stage) { grid-template-rows: 150px 183px !important; align-content: start !important; }
 
 /* Home: the bottom row (clock, weather, player) is smaller so it no longer crowds the rest of the screen. */
-body:not(.player-expanded) .hero-bottom:not(.in-stage) { grid-template-rows: 146px 146px 58px !important; }
+body:not(.player-expanded) .hero-bottom:not(.in-stage) { grid-template-rows: 146px 146px 60px !important; }
 body:not(.player-expanded) .hero-bottom:not(.in-stage) > .hero-clock, body:not(.player-expanded) .hero-bottom:not(.in-stage) > #weather-widget, body:not(.player-expanded) .hero-bottom:not(.in-stage) > .player-widget { height: 150px !important; min-height: 0 !important; max-height: 150px !important; }
 body:not(.player-expanded) .hero-bottom:not(.in-stage) > .hero-clock .clock { font-size: 56px !important; }
 body:not(.player-expanded) .hero-bottom:not(.in-stage) > #weather-widget .weather-icon { width: 50px !important; height: 50px !important; }
