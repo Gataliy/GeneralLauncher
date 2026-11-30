@@ -1429,10 +1429,11 @@ body.player-expanded #radar-strip { border-top: 1px solid rgba(255, 157, 77, .6)
 /* Heater and fan cards are removed from the home screen and from the card settings (1.2.508). */
 .hw-card.hw-heat, .hw-card.hw-fan, .hw-heat-wheel, .hw-heat-glass, .hw-fan { display: none !important; }
 
-/* Home screen: the slot tiles and their tabs sit 24 px lower, nearer the car's bottom bar (1.2.509). */
-body:not(.player-expanded) .action-slots, body:not(.player-expanded) .page-controls { transform: translateY(25px); }
-/* The page-switch animation keeps the same 25 px drop (it used to reset the row to 0 for a moment, which made the slots jump). */
-body:not(.player-expanded) .action-slots { --row-y: 25px; }
+/* Home screen: the tabs sit 25 px lower (1.2.509); the slot tiles sit 45 px lower, nearer the car's bottom bar. */
+body:not(.player-expanded) .page-controls { transform: translateY(25px); }
+body:not(.player-expanded) .action-slots { transform: translateY(45px); }
+/* The page-switch animation keeps the same 45 px drop (it used to reset the row to 0 for a moment, which made the slots jump). */
+body:not(.player-expanded) .action-slots { --row-y: 45px; }
 
 /* The Settings button moves down with the tabs and slots (1.2.511). */
 body:not(.player-expanded) #open-settings { transform: translateY(25px); }
