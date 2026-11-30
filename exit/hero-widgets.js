@@ -275,12 +275,12 @@
   const KEY = "generic_launcher_hw_layout_v5";
   const KEY_V4 = "generic_launcher_hw_layout_v4";
   const COLS = 20;
-  const EDITABLE = ["state", "nav", "clock", "weather", "player", "calendar", "viz"];
-  const CARD_NAMES = { state: "Состояние автомобиля", nav: "Навигация", clock: "Часы", weather: "Погода", calendar: "Календарь · события", viz: "Визуализатор" };
-  const MOVABLE = { state: ".hw-state", nav: ".hw-nav", clock: ".hero-clock", weather: "#weather-widget", player: ".player-widget", calendar: "#hw-slot-calendar", viz: "#hw-slot-viz" };
-  const MIN_SPAN = { state: 4, nav: 4, clock: 3, weather: 3, player: 8, calendar: 4, viz: 4 };
+  const EDITABLE = ["state", "nav", "clock", "weather", "player", "calendar", "viz", "apps"];
+  const CARD_NAMES = { state: "Состояние автомобиля", nav: "Навигация", clock: "Часы", weather: "Погода", calendar: "Календарь · события", viz: "Визуализатор", apps: "Приложения" };
+  const MOVABLE = { state: ".hw-state", nav: ".hw-nav", clock: ".hero-clock", weather: "#weather-widget", player: ".player-widget", calendar: "#hw-slot-calendar", viz: "#hw-slot-viz", apps: "#hw-slot-apps" };
+  const MIN_SPAN = { state: 4, nav: 4, clock: 3, weather: 3, player: 8, calendar: 4, viz: 4, apps: 3 };
   // Columns for the strip cards when they are added to an older saved layout.
-  const NEW_SPAN = { calendar: 8, viz: 12 };
+  const NEW_SPAN = { calendar: 8, viz: 12, apps: 4 };
   const MIN_ROW_H = 100;
   // The strip row under the clock, weather and player holds the calendar and the visualizer; it can be lower.
   const STRIP_ROW = 2;
@@ -300,7 +300,7 @@
     rowH: [146, 146, 58],
     rows: [
       { justify: "start", items: [{ id: "state", span: 8 }, { id: "nav", span: 12 }] },
-      { justify: "start", items: [{ id: "clock", span: 4 }, { id: "weather", span: 4 }, { id: "player", span: 12 }] },
+      { justify: "start", items: [{ id: "clock", span: 4 }, { id: "weather", span: 4 }, { id: "player", span: 8 }, { id: "apps", span: 4 }] },
       { justify: "start", items: [{ id: "calendar", span: 8 }, { id: "viz", span: 12 }] }
     ]
   };
@@ -309,7 +309,8 @@
   const PLACE_PROPS = ["grid-column", "grid-row", "height", "min-height", "max-height", "transform", "flex", "width", "min-width", "align-self"];
 
   // Cells for the calendar and the visualizer: the editor places them, and calendar.js and viz.js draw their strips over them.
-  ["calendar", "viz"].forEach(id => {
+  // The apps card (home-apps.js fills it) sits to the right of the media player.
+  ["calendar", "viz", "apps"].forEach(id => {
     const slot = document.createElement("div");
     slot.id = "hw-slot-" + id;
     slot.className = "hw-slot";
@@ -480,9 +481,24 @@
     const missing = EDITABLE.filter(id => !seen.has(id));
     const migrated = missing.length > 0;
     if (migrated) {
-      const extra = missing.map(id => toSingle({ id }, NEW_SPAN[id] || 4));
-      if (rows.length < 3) rows.push({ justify: "start", items: extra });
-      else rows[STRIP_ROW].items.push(...extra);
+      const strip = missing.filter(id => id !== "apps");
+      if (strip.length) {
+        const extra = strip.map(id => toSingle({ id }, NEW_SPAN[id] || 4));
+        if (rows.length < 3) rows.push({ justify: "start", items: extra });
+        else rows[STRIP_ROW].items.push(...extra);
+      }
+      // The apps card goes to the right of the media player; the other cards of that row give up columns to make room.
+      if (missing.includes("apps") && rows.length > 1) {
+        const row = rows[1];
+        row.items.push(toSingle({ id: "apps" }, NEW_SPAN.apps));
+        let over = rowSpan(row) - COLS;
+        for (let i = row.items.length - 2; i >= 0 && over > 0; i--) {
+          const it = row.items[i];
+          if (it.group) continue;
+          const cut = Math.min(over, it.span - (MIN_SPAN[it.id] || 3));
+          if (cut > 0) { it.span -= cut; over -= cut; }
+        }
+      }
     }
     const out = {
       colGap: clamp(Math.round(Number(input.colGap) || 0), 0, 60),

@@ -1230,7 +1230,8 @@ body:not(.player-expanded) .player-widget .track-info { min-width: 130px; }
 .hero-bottom:not(.in-stage) > .hw-nav { grid-column: 9 / span 12; grid-row: 1; }
 .hero-bottom:not(.in-stage) > .hero-clock { grid-column: 1 / span 4; grid-row: 2; }
 .hero-bottom:not(.in-stage) > #weather-widget { grid-column: 5 / span 4; grid-row: 2; }
-.hero-bottom:not(.in-stage) > .player-widget { grid-column: 9 / span 12; grid-row: 2; }
+.hero-bottom:not(.in-stage) > .player-widget { grid-column: 9 / span 8; grid-row: 2; }
+.hero-bottom:not(.in-stage) > #hw-slot-apps { grid-column: 17 / span 4; grid-row: 2; align-self: stretch; }
 
 /* Section titles of the state and navigation cards use a second typeface (DejaVu Sans Condensed). */
 @font-face { font-family: "Exit Title"; src: url("fonts/DejaVuSansCondensed-Bold.ttf") format("truetype"); font-weight: 600 900; font-style: normal; }
@@ -1902,3 +1903,31 @@ body.hw-edit .hw-rule-tag { display: block; }
 /* Ассистент: кнопка стоит в одной строке с «Настройками» и получает то же смещение и скрытие */
 body:not(.player-expanded) #open-assistant { transform: translateY(25px); }
 body.player-expanded #open-assistant { display: none !important; }
+
+/* Home apps card (home-apps.js): four icon-only app slots to the right of the media player, the size of the clock card. */
+#hw-slot-apps { box-sizing: border-box; padding: 10px; border-radius: 33px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(2, 6, 12, .94); backdrop-filter: blur(22px); box-shadow: 0 18px 50px rgba(0, 0, 0, .28); min-width: 0; min-height: 0; }
+:root[data-theme="light"] #hw-slot-apps { background: rgba(255, 255, 255, .84); border-color: var(--line); box-shadow: 0 18px 50px rgba(27, 38, 64, .12); }
+.home-apps { height: 100%; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; }
+.home-app { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 0; border-radius: 24px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--text); cursor: pointer; }
+.home-app.empty { border-style: dashed; opacity: .75; }
+.home-app-icon { height: 72%; max-height: 76px; aspect-ratio: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: rgba(255, 255, 255, .08); font-size: 30px; font-weight: 700; }
+.home-app.empty .home-app-icon { background: transparent; font-size: 40px; font-weight: 300; }
+.home-app-icon img { width: 100%; height: 100%; object-fit: contain; }
+.home-app-sheet { position: fixed; inset: 0; z-index: 75; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .45); }
+.home-app-panel { box-sizing: border-box; width: min(760px, 92vw); max-height: 80vh; padding: 18px; border-radius: 28px; border: 1px solid var(--line); background: var(--surface); color: var(--text); display: flex; flex-direction: column; gap: 12px; }
+.home-app-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 18px; }
+.home-app-head button { min-height: 48px; padding: 0 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--text); font-size: 16px; }
+.home-app-list { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.home-app-list button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 104px; padding: 10px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--text); font-size: 15px; }
+.home-app-list .home-app-icon { width: 52px; height: 52px; font-size: 24px; }
+.home-app-list p { margin: 0; font-size: 16px; }
+
+/* Home player next to the apps card (8 columns): smaller transport buttons and source pills so the track title keeps its room. */
+.hero-bottom:not(.in-stage) > .player-widget .track-info { min-width: 0; }
+.hero-bottom:not(.in-stage) > .player-widget .player-controls { gap: 4px; }
+.hero-bottom:not(.in-stage) > .player-widget .player-controls button { width: 48px; height: 48px; font-size: 24px; }
+.hero-bottom:not(.in-stage) > .player-widget .player-controls .play { width: 56px; height: 56px; }
+.hero-bottom:not(.in-stage) > .player-widget .player-controls svg { width: 24px; height: 24px; }
+.hero-bottom:not(.in-stage) > .player-widget .source-controls { gap: 4px; }
+.hero-bottom:not(.in-stage) > .player-widget .source-controls button { min-height: 0; height: auto; padding: 4px 10px; font-size: 13px; }
+.hero-bottom:not(.in-stage) > .player-widget .track-info > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
