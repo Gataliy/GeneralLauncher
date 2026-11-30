@@ -225,10 +225,11 @@ async function setHeroWallpaper(force = false) {
   // No online picture: the built-in gallery is used, so the expanded player still has a wallpaper.
   if (LOCAL_WALLPAPERS.length) {
     applyWallpaperUrl(localWallpaperFor(false));
-    showToast("Онлайн-обои не загрузились, показан фон из сборки", 3000);
+    showToastCard("Онлайн-обои не загрузились", { tone: "warning", description: "Показан фон из сборки", duration: 3000 });
     return;
   }
-  showToast(saved ? "Не удалось загрузить новый фон, оставлен прежний" : "Фон не загрузился: " + errors.join(", "), 6000);
+  if (saved) showToastCard("Не удалось загрузить новый фон, оставлен прежний", { tone: "warning", duration: 6000 });
+  else showToastCard("Фон не загрузился: " + errors.join(", "), { tone: "error", duration: 6000 });
 }
 
 // Favourite wallpapers. A long press on an empty part of the home screen saves the current picture.
