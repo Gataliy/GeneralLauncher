@@ -30,6 +30,6 @@ function openSlotMenu(index, element) {
     if (act === "replace") openPicker(index);
     else if (act === "move") enterSlotOrder();
     else if (act === "add") addSlot();
-    else if (act === "delete") removeSlot(index);
+    else if (act === "delete") confirmAction({ title: "Убрать из слота?", text: "Слот станет пустым.", label: "Удалить", action: () => removeSlot(index) });
   });
 }

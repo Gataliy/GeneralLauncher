@@ -75,16 +75,21 @@
       <div class="set-row">${ACCENTS.map(([v, c, t]) => `<button type="button" data-accent="${v}" class="accent-dot${accentMode() === v ? " on" : ""}" style="background:${c} !important" aria-label="${t}" title="${t}"></button>`).join("")}</div>
       `;
     body.insertAdjacentHTML("beforeend", '<div class="look-actions"><button type="button" class="look-reset" data-look-reset>Сбросить</button><button type="button" class="look-done" data-look-done>Готово</button></div>');
-    body.querySelector("[data-look-reset]").addEventListener("click", () => {
-      try {
-        localStorage.removeItem("generic_launcher_theme_manual_v1");
-        localStorage.removeItem(CARD_STYLE_KEY);
-        localStorage.removeItem(ACCENT_KEY);
-      } catch (e) { /* keep going */ }
-      applyLook();
-      if (window.reapplyTheme) window.reapplyTheme();
-      render();
-    });
+    body.querySelector("[data-look-reset]").addEventListener("click", () => confirmAction({
+      title: "Сбросить оформление?",
+      text: "Тема, стиль карточек и акцентный цвет вернутся к значениям по умолчанию.",
+      label: "Сбросить",
+      action: () => {
+        try {
+          localStorage.removeItem("generic_launcher_theme_manual_v1");
+          localStorage.removeItem(CARD_STYLE_KEY);
+          localStorage.removeItem(ACCENT_KEY);
+        } catch (e) { /* keep going */ }
+        applyLook();
+        if (window.reapplyTheme) window.reapplyTheme();
+        render();
+      }
+    }));
     body.querySelector("[data-look-done]").addEventListener("click", () => { sheet.hidden = true; });
     body.querySelectorAll("[data-cardstyle]").forEach(button => button.addEventListener("click", () => {
       try { localStorage.setItem(CARD_STYLE_KEY, button.dataset.cardstyle); } catch (e) { /* keep going */ }
@@ -153,12 +158,17 @@
       saveWallpaperFavorites(list.slice(0, WALLPAPER_FAVORITES_MAX));
       render();
     });
-    body.querySelectorAll("[data-remove]").forEach(button => button.addEventListener("click", () => {
-      const list = loadWallpaperFavorites();
-      list.splice(Number(button.dataset.remove), 1);
-      saveWallpaperFavorites(list);
-      render();
-    }));
+    body.querySelectorAll("[data-remove]").forEach(button => button.addEventListener("click", () => confirmAction({
+      title: `Удалить «Обои ${Number(button.dataset.remove) + 1}» из избранного?`,
+      text: "Обои пропадут из избранного.",
+      label: "Удалить",
+      action: () => {
+        const list = loadWallpaperFavorites();
+        list.splice(Number(button.dataset.remove), 1);
+        saveWallpaperFavorites(list);
+        render();
+      }
+    })));
     body.querySelectorAll("[data-source]").forEach(button => button.addEventListener("click", () => {
       if (button.dataset.source === "black" && source === "black") {
         bwIndex = (bwIndex + 1) % LOCAL_WALLPAPERS.length;
@@ -240,10 +250,12 @@
       window.hwToggleTile(button.dataset.tile);
       render();
     }));
-    body.querySelector('[data-act="layout"]').addEventListener("click", () => {
-      window.hwResetLayout();
-      render();
-    });
+    body.querySelector('[data-act="layout"]').addEventListener("click", () => confirmAction({
+      title: "Сбросить раскладку карточек?",
+      text: "Карточки вернутся на свои места.",
+      label: "Сбросить",
+      action: () => { window.hwResetLayout(); render(); }
+    }));
   }
 
   // Compares dotted versions ("1.2.10" > "1.2.9"): negative when a is older, positive when newer, 0 when equal.
@@ -379,7 +391,7 @@
     const hideButton = body.querySelector("[data-hide]");
     if (hideButton) hideButton.addEventListener("click", () => { api.hide(screenSel, !card.hidden); renderScreen(); });
     const reset = body.querySelector('[data-act="reset"]');
-    reset.addEventListener("click", () => confirmDialog({
+    reset.addEventListener("click", () => confirmAction({
       title: "Сбросить раскладку?",
       text: "Карточки вернутся на свои места и к размерам по умолчанию.",
       label: "Сбросить",
@@ -399,24 +411,6 @@
       body.querySelectorAll("[data-viz]").forEach(b => b.classList.toggle("on", b === button));
     }));
   }
-  // Confirmation before an irreversible reset: a small dialog over the settings sheet.
-  function confirmDialog({ title, text, label, action }) {
-    document.querySelectorAll(".confirm-backdrop").forEach(node => node.remove());
-    const box = document.createElement("div");
-    box.className = "confirm-backdrop";
-    box.innerHTML = `<div class="confirm-sheet" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
-        <h3 id="confirm-title">${title}</h3>
-        <p>${text}</p>
-        <div class="confirm-actions"><button type="button" data-confirm-cancel>Отмена</button><button type="button" class="danger" data-confirm-ok>${label}</button></div>
-      </div>`;
-    box.addEventListener("click", event => {
-      if (event.target === box || event.target.closest("[data-confirm-cancel]")) box.remove();
-    });
-    box.querySelector("[data-confirm-ok]").addEventListener("click", () => { box.remove(); action(); });
-    document.body.appendChild(box);
-    box.querySelector("[data-confirm-cancel]").focus();
-  }
-
   function renderAbout() {
     const from = window.LAUNCHER_FROM_UPDATE;
     body.innerHTML = `
@@ -433,12 +427,17 @@
       <p class="set-note">Сбрасываются раскладка, карточки, обои, избранное, тема и слоты. Перед сбросом попросит подтверждение.</p>`;
     body.querySelector('[data-act="check-update"]').addEventListener("click", checkUpdateClicked);
     const dropButton = body.querySelector('[data-act="drop-update"]');
-    if (dropButton) dropButton.addEventListener("click", () => { dropUpdate(); location.reload(); });
+    if (dropButton) dropButton.addEventListener("click", () => confirmAction({
+      title: "Вернуть версию с флешки?",
+      text: "Обновление будет убрано, лаунчер перезагрузится.",
+      label: "Вернуть",
+      action: () => { dropUpdate(); location.reload(); }
+    }));
     body.querySelector('[data-act="tour"]').addEventListener("click", () => {
       sheet.hidden = true;
       if (typeof window.startTutorial === "function") window.startTutorial();
     });
-    body.querySelector('[data-act="reset-all"]').addEventListener("click", () => confirmDialog({
+    body.querySelector('[data-act="reset-all"]').addEventListener("click", () => confirmAction({
       title: "Сбросить все настройки?",
       text: "Сбросятся раскладка, карточки, обои, избранное, тема и слоты. Приложение перезагрузится.",
       label: "Сбросить всё",
