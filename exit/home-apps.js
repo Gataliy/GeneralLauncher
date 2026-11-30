@@ -1,5 +1,5 @@
-// Home apps card: four app slots to the right of the media player. Icons only, no labels and no marks.
-// A tap opens the app (an empty slot opens the list of installed apps). A long press replaces or removes it.
+// Apps card: four app slots to the right of the expanded media player (cover mode only, styles.css). Icons only, no labels and no marks.
+// It is not part of the home layout. A tap opens the app (an empty slot opens the list of installed apps). A long press replaces or removes it.
 (function () {
   const KEY = "generic_launcher_home_apps_v1";
   const COUNT = 4;
@@ -33,8 +33,17 @@
     return escapeHtml((entry.label || "A").trim().charAt(0).toUpperCase() || "A");
   }
 
+  // The card's element sits in the bottom row, outside the layout editor; CSS shows it only while the player is expanded.
   function slotHost() {
-    return document.getElementById("hw-slot-apps");
+    let slot = document.getElementById("hw-slot-apps");
+    if (!slot) {
+      const bottom = document.querySelector(".hero-bottom");
+      if (!bottom) return null;
+      slot = document.createElement("div");
+      slot.id = "hw-slot-apps";
+      bottom.appendChild(slot);
+    }
+    return slot;
   }
 
   function render() {
@@ -108,7 +117,7 @@
         apps[i] = null;
         save();
         render();
-        showToast("Приложение убрано");
+        showToast("Плитка очищена");
       }
     });
   }
@@ -128,9 +137,9 @@
         const entry = entryOf(app);
         return `<button type="button" data-n="${n}"><span class="home-app-icon">${iconHtml(entry)}</span><span>${escapeHtml(entry.label)}</span></button>`;
       }).join("")
-      : `<p>Список приложений ещё не загружен. Откройте экран позже.</p>`;
+      : `<p>Список ещё не загружен. Откройте экран позже.</p>`;
     sheet.innerHTML = `<div class="home-app-panel" role="dialog" aria-label="Выбор приложения">
-      <div class="home-app-head"><strong>Приложение для плитки ${i + 1}</strong><button type="button" data-act="cancel">Отмена</button></div>
+      <div class="home-app-head"><strong>Плитка ${i + 1}</strong><button type="button" data-act="cancel">Отмена</button></div>
       <div class="home-app-list">${items}</div>
     </div>`;
     document.body.appendChild(sheet);
