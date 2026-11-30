@@ -1431,9 +1431,9 @@ body.player-expanded #radar-strip { border-top: 1px solid rgba(255, 157, 77, .6)
 
 /* Home screen: the tabs sit 25 px lower (1.2.509); the slot tiles sit 45 px lower, nearer the car's bottom bar. */
 body:not(.player-expanded) .page-controls { transform: translateY(25px); }
-body:not(.player-expanded) .action-slots { transform: translateY(45px); }
+body:not(.player-expanded) .action-slots { transform: translateY(65px); }
 /* The page-switch animation keeps the same 45 px drop (it used to reset the row to 0 for a moment, which made the slots jump). */
-body:not(.player-expanded) .action-slots { --row-y: 45px; }
+body:not(.player-expanded) .action-slots { --row-y: 65px; }
 
 /* The Settings button moves down with the tabs and slots (1.2.511). */
 body:not(.player-expanded) #open-settings { transform: translateY(25px); }
