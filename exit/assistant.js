@@ -154,7 +154,7 @@
   .assistant-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .assistant-close { width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--surface-soft); color: var(--text); font-size: 26px; cursor: pointer; }
   .assistant-log { flex: 1 1 auto; min-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px; }
-  .assistant-msg { margin: 0; max-width: 85%; padding: 10px 14px; border-radius: 16px; font-size: 17px; line-height: 1.35; white-space: pre-wrap; word-break: break-word; }
+  .assistant-msg { margin: 0; max-width: 85%; padding: 10px 14px; border-radius: 24px; font-size: 17px; line-height: 1.35; white-space: pre-wrap; word-break: break-word; }
   .assistant-msg.user { align-self: flex-end; background: rgba(111, 195, 250, .18); }
   .assistant-msg.assistant { align-self: flex-start; background: var(--surface-soft); }
   .assistant-msg.system { align-self: center; color: var(--muted); font-size: 14px; }
@@ -166,7 +166,15 @@
   .assistant-confirm-actions button[data-act="yes"] { background: var(--accent); color: #0b1620; border-color: transparent; }
   .assistant-form { display: flex; gap: 8px; }
   .assistant-input { flex: 1; min-width: 0; min-height: 52px; padding: 0 16px; border: 1px solid var(--line); border-radius: 26px; background: var(--surface-soft); color: var(--text); font-size: 17px; }
-  .assistant-send { min-height: 52px; padding: 0 22px; border: 0; border-radius: 26px; background: var(--accent); color: #0b1620; font-size: 17px; cursor: pointer; }
+  .assistant-send, .assistant-mic { flex: none; width: 52px; height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+  .assistant-send { border: 0; background: var(--accent); color: #0b1620; }
+  .assistant-mic { border: 1px solid var(--line); background: var(--surface-soft); color: var(--text); }
+  .assistant-mic.listening { border-color: transparent; background: var(--accent); color: #0b1620; animation: assistant-mic-pulse 1.2s ease-in-out infinite; }
+  .assistant-send svg, .assistant-mic svg { width: 24px; height: 24px; }
+  @keyframes assistant-mic-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(111, 195, 250, .55); } 50% { box-shadow: 0 0 0 10px rgba(111, 195, 250, 0); } }
+  .assistant-time { margin: -4px 6px 0; font-size: 12px; color: var(--muted); }
+  .assistant-time.user { align-self: flex-end; }
+  .assistant-time.assistant { align-self: flex-start; }
   .assistant-settings { font-size: 15px; color: var(--muted); }
   .assistant-settings label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
   .assistant-settings input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font-size: 15px; }
@@ -177,7 +185,7 @@
   .assistant-note { margin: 0; min-height: 18px; color: var(--muted); font-size: 14px; }
   .assistant-notice-row { display: flex; align-items: flex-start; gap: 8px; max-width: 88%; align-self: flex-start; }
   .assistant-notice-av { width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--surface-soft); border: 1px solid var(--line); display: grid; place-items: center; }
-  .assistant-notice { box-sizing: border-box; min-width: 0; padding: 10px 14px; border-radius: 16px; background: var(--surface-soft); border: 1px solid var(--line); }
+  .assistant-notice { box-sizing: border-box; min-width: 0; padding: 10px 14px; border-radius: 24px; background: var(--surface-soft); border: 1px solid var(--line); }
   .assistant-notice-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .assistant-notice-time { margin-left: auto; }
   .assistant-notice-title { margin-top: 4px; font-size: 16px; font-weight: 600; }
@@ -286,11 +294,15 @@
       '<div class="assistant-confirm" hidden><p class="assistant-confirm-text"></p>' +
       '<div class="assistant-confirm-actions"><button type="button" data-act="yes">Да</button><button type="button" data-act="no">Нет</button></div></div>' +
       '<form class="assistant-form"><input type="text" class="assistant-input" placeholder="Спросите или «задача: …»" autocomplete="off" maxlength="1000">' +
-      '<button type="submit" class="assistant-send">Отправить</button></form>' +
+      '<button type="button" class="assistant-mic" aria-label="Голосовой ввод" title="Голосовой ввод" aria-pressed="false">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></button>' +
+      '<button type="submit" class="assistant-send" aria-label="Отправить" title="Отправить">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg></button></form>' +
       '<p class="assistant-note"></p></div>';
-    sheet.querySelector(".assistant-close").addEventListener("click", () => { sheet.hidden = true; });
+    sheet.querySelector(".assistant-close").addEventListener("click", () => { stopListening(); sheet.hidden = true; });
     // Закрытие по подложке, как у плейлиста.
-    sheet.addEventListener("click", event => { if (event.target === sheet) sheet.hidden = true; });
+    sheet.addEventListener("click", event => { if (event.target === sheet) { stopListening(); sheet.hidden = true; } });
+    sheet.querySelector(".assistant-mic").addEventListener("click", toggleMic);
     sheet.querySelector(".assistant-form").addEventListener("submit", event => {
       event.preventDefault();
       const input = sheet.querySelector(".assistant-input");
@@ -357,12 +369,19 @@
   function setNote(text) { sheet.querySelector(".assistant-note").textContent = text; }
 
   // Текст реплик вставляется через textContent: ответ модели никогда не становится разметкой.
+  // У реплик водителя и ассистента есть время по Томску; системные строки о действиях без времени.
   function addBubble(role, text) {
     const log = sheet.querySelector(".assistant-log");
     const bubble = document.createElement("p");
     bubble.className = "assistant-msg " + role;
     bubble.textContent = text;
     log.appendChild(bubble);
+    if (role === "user" || role === "assistant") {
+      const time = document.createElement("span");
+      time.className = "assistant-time " + role;
+      time.textContent = tomskClock();
+      log.appendChild(time);
+    }
     log.scrollTop = log.scrollHeight;
   }
 
@@ -1427,6 +1446,70 @@
   });
   setTimeout(noticeTick, 4000);
   setInterval(noticeTick, NOTICE_TICK_MS);
+
+  // ---- Голосовой ввод ----
+  // Распознавание речи встроенное (Web Speech API), если оно есть в WebView магнитолы. Текст попадает в поле ввода,
+  // отправляет его водитель сам кнопкой «Отправить»: команды всё равно ждут «Да». Закрытие чата останавливает запись.
+  let recognizer = null;
+
+  function setListening(on) {
+    const mic = sheet.querySelector(".assistant-mic");
+    mic.classList.toggle("listening", !!on);
+    mic.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+
+  function stopListening() {
+    if (!recognizer) return;
+    const current = recognizer;
+    recognizer = null;
+    current.onend = null;     // остановка по закрытию не должна оставлять подсказку
+    current.onerror = null;
+    try { current.abort(); } catch (error) { /* уже остановлено */ }
+    setListening(false);
+    setNote("");
+  }
+
+  function toggleMic() {
+    ensureSheet();
+    if (recognizer) { recognizer.stop(); return; }
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (typeof Speech !== "function") { setNote("Голосовой ввод на этой магнитоле недоступен."); return; }
+    const input = sheet.querySelector(".assistant-input");
+    const base = input.value.trim();
+    let heard = "";
+    let failed = false;
+    let rec;
+    try { rec = new Speech(); } catch (error) { setNote("Голосовой ввод не запустился."); return; }
+    rec.lang = "ru-RU";
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    rec.onresult = event => {
+      heard = Array.from(event.results).map(item => (item && item[0] ? item[0].transcript : "")).join(" ").trim();
+      input.value = (base ? base + " " : "") + heard;
+    };
+    rec.onerror = event => {
+      failed = true;
+      const code = event && event.error;
+      if (code === "aborted") return;
+      if (code === "not-allowed" || code === "service-not-allowed") setNote("Нет разрешения на микрофон.");
+      else if (code === "no-speech") setNote("Речь не расслышал. Нажмите микрофон и повторите.");
+      else setNote("Голосовой ввод не сработал.");
+    };
+    rec.onend = () => {
+      if (recognizer === rec) recognizer = null;
+      setListening(false);
+      if (!failed) setNote(heard ? "" : "Ничего не расслышал.");
+    };
+    recognizer = rec;
+    setListening(true);
+    setNote("Говорите. Нажмите микрофон ещё раз, чтобы остановить.");
+    try { rec.start(); } catch (error) {
+      recognizer = null;
+      setListening(false);
+      setNote("Голосовой ввод не запустился.");
+    }
+  }
 
   // Фильтр слияния плашки и значка: невидимый SVG в документе, на него ссылается CSS (#assistant-cover.has-pill).
   function injectGoo() {
