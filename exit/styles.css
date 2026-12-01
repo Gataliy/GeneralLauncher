@@ -1900,14 +1900,13 @@ body.hw-edit .hw-rule-tag { display: block; }
 :root[data-theme="light"] .hw-menu-sec { color: var(--muted); }
 :root[data-theme="light"] .hw-menu button:hover { background: var(--surface-soft); }
 
-/* Ассистент: кнопка стоит в одной строке с «Настройками» и получает то же смещение и скрытие */
-body:not(.player-expanded) #open-assistant { transform: translateY(45px); }
-body.player-expanded #open-assistant { display: none !important; }
+/* Ассистент: значок в правом верхнем углу, только в режиме обложки. На главном экране его нет. */
+#open-assistant { display: none; }
+body.player-expanded #open-assistant { display: flex; position: fixed; top: 20px; right: 20px; z-index: 70; width: 64px; height: 64px; padding: 0; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .2); cursor: pointer; }
 
-/* Аватар ассистента: на кнопке и в шапке окна. Ширина кнопки зафиксирована, чтобы «Настройки» не сдвигались. */
-#open-assistant { width: 101px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+/* Аватар ассистента: в значке обложки и в шапке окна чата. */
 .av { display: inline-block; vertical-align: middle; flex: 0 0 auto; overflow: visible; }
-#open-assistant .av { width: 18px; height: 18px; }
+#open-assistant .av { width: 40px; height: 40px; }
 .av-body { fill: var(--accent); }
 .av-eye, .av-dots circle { fill: #ffffff; }
 :root:not([data-theme="light"]) .av-eye, :root:not([data-theme="light"]) .av-dots circle { fill: #0a1220; }

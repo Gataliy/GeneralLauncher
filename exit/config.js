@@ -167,6 +167,11 @@ const CAR_COMMANDS = {
   // Central lock: the JCarTools car command names used by the other launchers; both key names are sent.
   CAR_OPEN_CENTRAL_LOCK: JSON.stringify({ command: "open_central_lock", cmd: "open_central_lock" }),
   CAR_CLOSE_CENTRAL_LOCK: JSON.stringify({ command: "close_central_lock", cmd: "close_central_lock" }),
+  // Windows and trunk: the same command names home-tiles.js already sends (open_windows_10 is the short opening).
+  CAR_OPEN_WINDOWS: JSON.stringify({ command: "open_windows_10", cmd: "open_windows_10" }),
+  CAR_CLOSE_WINDOWS: JSON.stringify({ command: "close_windows", cmd: "close_windows" }),
+  CAR_OPEN_TRUNK: JSON.stringify({ command: "open_trunk", cmd: "open_trunk" }),
+  CAR_CLOSE_TRUNK: JSON.stringify({ command: "close_trunk", cmd: "close_trunk" }),
 };
 // One central lock button: alternates lock / unlock, like the roof button.
 const CENTRAL_TOGGLE = "CAR_CENTRAL_TOGGLE";
