@@ -11,6 +11,8 @@
     { id: "cards", title: "Карточки" },
     { id: "screen", title: "Главный экран" },
     { id: "viz", title: "Визуализатор" },
+    { id: "google", title: "Google" },
+    { id: "assistant", title: "Ассистент" },
     { id: "about", title: "О программе" }
   ];
   const sheet = document.createElement("div");
@@ -37,6 +39,8 @@
     if (tab === "cards") renderCards();
     if (tab === "screen") renderScreen();
     if (tab === "viz") renderViz();
+    if (tab === "google") renderGoogle();
+    if (tab === "assistant") renderAssistant();
     if (tab === "about") renderAbout();
   }
 
@@ -410,6 +414,25 @@
       if (window.setVizStyle) window.setVizStyle(button.dataset.viz);
       body.querySelectorAll("[data-viz]").forEach(b => b.classList.toggle("on", b === button));
     }));
+  }
+  // Настройки ассистента (ключи, модели, режим, память) создаёт assistant.js.
+  // Вкладка «Ассистент»: кнопка открывает чат, поля подключения создаёт assistant.js.
+  function renderAssistant() {
+    body.innerHTML = '<div class="set-group set-list"><button type="button" class="set-link" data-act="assistant-open"><span>Открыть чат</span><i>›</i></button></div><div class="set-slot"></div>';
+    body.querySelector('[data-act="assistant-open"]').addEventListener("click", () => {
+      sheet.hidden = true;
+      if (typeof window.openAssistantChat === "function") window.openAssistantChat();
+    });
+    const slot = body.querySelector(".set-slot");
+    if (typeof window.renderAssistantSettings === "function") window.renderAssistantSettings(slot);
+    else slot.innerHTML = '<p class="set-note">Ассистент ещё не загружен.</p>';
+  }
+  // Вкладка «Google»: окна Google нет, почту и календарь ведёт ассистент. Поля подключения создаёт google-hub.js.
+  function renderGoogle() {
+    body.innerHTML = '<div class="set-slot"></div>';
+    const slot = body.querySelector(".set-slot");
+    if (typeof window.renderGoogleSettings === "function") window.renderGoogleSettings(slot);
+    else slot.innerHTML = '<p class="set-note">Google ещё не загружен.</p>';
   }
   function renderAbout() {
     const from = window.LAUNCHER_FROM_UPDATE;
