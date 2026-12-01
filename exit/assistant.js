@@ -114,6 +114,7 @@
   :root[data-theme="light"] .assistant-card { background: #f5f6f8; }
   .assistant-head { display: flex; justify-content: space-between; align-items: center; }
   .assistant-head h3 { margin: 0; font-size: 24px; font-weight: 600; }
+  .assistant-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .assistant-close { width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--surface-soft); color: var(--text); font-size: 26px; cursor: pointer; }
   .assistant-log { flex: 1 1 auto; min-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px; }
   .assistant-msg { margin: 0; max-width: 85%; padding: 10px 14px; border-radius: 16px; font-size: 17px; line-height: 1.35; white-space: pre-wrap; word-break: break-word; }
@@ -203,7 +204,7 @@
     sheet.className = "forecast-sheet";
     sheet.hidden = true;
     sheet.innerHTML = '<div class="forecast-card assistant-card" role="dialog" aria-label="Ассистент">' +
-      '<div class="assistant-head"><h3>Ассистент</h3><button type="button" class="assistant-close" aria-label="Закрыть">×</button></div>' +
+      '<div class="assistant-head"><div class="assistant-title">' + avatarMarkup(28) + '<h3>Ассистент</h3></div><button type="button" class="assistant-close" aria-label="Закрыть">×</button></div>' +
       '<div class="assistant-log" aria-live="polite"></div>' +
       '<div class="assistant-confirm" hidden><p class="assistant-confirm-text"></p>' +
       '<div class="assistant-confirm-actions"><button type="button" data-act="yes">Да</button><button type="button" data-act="no">Нет</button></div></div>' +
@@ -883,6 +884,7 @@
       return;
     }
     busy = true;
+    setAvatarBusy(true);
     setNote("Думаю…");
     const messages = [
       { role: "system", content: systemPrompt() },
@@ -909,8 +911,23 @@
       addBubble("system", failureText(error));
     } finally {
       busy = false;
+      setAvatarBusy(false);
       setNote("");
     }
+  }
+
+  // Аватар: один диск с двумя глазами. В занятом состоянии глаза прищурены, под ними три точки.
+  function avatarMarkup(px) {
+    return '<svg class="av" width="' + px + '" height="' + px + '" viewBox="0 0 100 100" aria-hidden="true">' +
+      '<circle class="av-body" cx="50" cy="50" r="42"/>' +
+      '<g class="av-rest"><rect class="av-eye" x="34" y="37" width="10" height="17" rx="5"/><rect class="av-eye" x="56" y="37" width="10" height="17" rx="5"/></g>' +
+      '<g class="av-work"><rect class="av-eye" x="34" y="45" width="10" height="4" rx="2"/><rect class="av-eye" x="56" y="45" width="10" height="4" rx="2"/>' +
+      '<g class="av-dots"><circle cx="39" cy="71" r="3"/><circle cx="50" cy="71" r="3"/><circle cx="61" cy="71" r="3"/></g></g>' +
+      '</svg>';
+  }
+
+  function setAvatarBusy(on) {
+    document.querySelectorAll(".av").forEach(el => el.classList.toggle("av-busy", !!on));
   }
 
   // Кнопка «Ассистент» стоит перед «Настройками» в той же строке. Настройки создаются своим скриптом,
@@ -923,7 +940,7 @@
     button.type = "button";
     button.id = "open-assistant";
     button.className = settings.className;
-    button.textContent = "Ассистент";
+    button.innerHTML = avatarMarkup(18) + "<span>Ассистент</span>";
     button.addEventListener("click", () => {
       ensureSheet();
       fillSettings();

@@ -1904,6 +1904,16 @@ body.hw-edit .hw-rule-tag { display: block; }
 body:not(.player-expanded) #open-assistant { transform: translateY(45px); }
 body.player-expanded #open-assistant { display: none !important; }
 
+/* Аватар ассистента: на кнопке и в шапке окна. Ширина кнопки зафиксирована, чтобы «Настройки» не сдвигались. */
+#open-assistant { width: 101px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+.av { display: inline-block; vertical-align: middle; flex: 0 0 auto; overflow: visible; }
+#open-assistant .av { width: 18px; height: 18px; }
+.av-body { fill: var(--accent); }
+.av-eye, .av-dots circle { fill: #ffffff; }
+:root:not([data-theme="light"]) .av-eye, :root:not([data-theme="light"]) .av-dots circle { fill: #0a1220; }
+.av:not(.av-busy) .av-work { display: none; }
+.av-busy .av-rest { display: none; }
+
 /* Apps card (home-apps.js): four icon-only app slots, a fourth column to the right of the expanded media player (cover mode).
    It takes the size and glass of the clock and weather cards, which the cover row sets above. */
 #hw-slot-apps { display: none; }
