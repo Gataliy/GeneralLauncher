@@ -23,6 +23,8 @@
     if (!cmd) return;
     if (!carStates[cmd]) logDiag("carstate", cmd + " " + JSON.stringify(response));
     if (response && response.success !== false) carStates[cmd] = response;
+    // Уведомления ассистента (assistant.js) слушают ответы состояния; опрос здесь и в обложке у них общий.
+    document.dispatchEvent(new CustomEvent("car-state-response", { detail: { cmd, response } }));
     renderChips();
   };
   setInterval(pollCarStates, 15000);

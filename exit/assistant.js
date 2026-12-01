@@ -13,8 +13,10 @@
 // Окна Google нет. Ответ на письмо и удаление — действия mail_reply и mail_delete: только если реплика водителя просит ответить или удалить (MAIL_REPLY_WORDS, MAIL_DELETE_WORDS),
 // номер письма берётся из списка, который видела модель, и выполняется только после «Да»; на ходу письма не отправляем и не удаляем.
 // Действие «машина» проверяется по реплике водителя (lastUserText), поэтому заголовок новости или тема письма не может открыть багажник.
+// Уведомления в режиме обложки (значок с числом, плашка рядом, карточки в чате) — блок «Уведомления» внизу файла:
+// окна, люк и багажник, топливо и АКБ, новые письма Google, события календаря за 15 минут до начала.
 (function () {
-  const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+  const GROQ_URL ="https://api.groq.com/openai/v1/chat/completions";
   const DEFAULT_MODEL = "openai/gpt-oss-120b";
   const DEFAULT_FALLBACK_MODEL = "llama-3.3-70b-versatile";
   const DEFAULT_BACKUP_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";   // Gemini, OpenAI-совместимый адрес
@@ -173,6 +175,13 @@
   .assistant-hint { margin: 4px 0 8px; font-size: 14px; color: var(--muted); }
   .assistant-save { min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 22px; background: transparent; color: var(--text); cursor: pointer; }
   .assistant-note { margin: 0; min-height: 18px; color: var(--muted); font-size: 14px; }
+  .assistant-notice-row { display: flex; align-items: flex-start; gap: 8px; max-width: 88%; align-self: flex-start; }
+  .assistant-notice-av { width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--surface-soft); border: 1px solid var(--line); display: grid; place-items: center; }
+  .assistant-notice { box-sizing: border-box; min-width: 0; padding: 10px 14px; border-radius: 16px; background: var(--surface-soft); border: 1px solid var(--line); }
+  .assistant-notice-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .assistant-notice-time { margin-left: auto; }
+  .assistant-notice-title { margin-top: 4px; font-size: 16px; font-weight: 600; }
+  .assistant-notice-detail { margin-top: 2px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
   `;
 
   const history = [];   // последние реплики для контекста; только в памяти, на диск не пишутся
@@ -1193,19 +1202,258 @@
   }
 
   function setAvatarBusy(on) {
-    document.querySelectorAll(".av").forEach(el => el.classList.toggle("av-busy", !!on));
+    document.querySelectorAll(".av").forEach(el => {
+      if (!el.closest(".assistant-notice-row")) el.classList.toggle("av-busy", !!on);   // аватары уведомлений не занимаем
+    });
   }
 
-  // Окно чата открывает кнопка на вкладке «Ассистент» окна «Настройки» (settings.js). На главном экране кнопки нет.
+  // Окно чата открывает кнопка на вкладке «Ассистент» окна «Настройки» (settings.js) и значок обложки.
+  // Открытие чата отмечает уведомления прочитанными.
   window.openAssistantChat = function openAssistantChat() {
     ensureSheet();
     sheet.hidden = false;
+    unread = 0;
+    updateBadge();
+    clearTimeout(pillTimer);
+    const cover = document.getElementById("assistant-cover");
+    if (cover) cover.classList.remove("has-pill");
     fitAboveCoverPlayer();
   };
 
-  // Значок ассистента только в режиме обложки (CSS показывает его при body.player-expanded). По нему открывается чат.
+  // ---- Уведомления в режиме обложки ----
+  // Значок показывает число непрочитанных, плашка рядом — последнее уведомление на несколько секунд.
+  // Уведомляем о переменах: первое значение после запуска только запоминаем, чтобы старые состояния не сыпались при старте.
+  const NOTICE_PILL_MS = 6000;                 // сколько плашка висит рядом со значком
+  const NOTICE_TICK_MS = 15000;                // как часто проверяем машину, уровни и календарь (почту проверяем по событию обновления)
+  const NOTICE_CAL_LEAD_MS = 15 * 60 * 1000;   // за сколько до начала говорим о событии
+  const NOTICE_FUEL_LOW = 10;                  // %: ниже — уведомление; взводится снова при NOTICE_FUEL_OK
+  const NOTICE_FUEL_OK = 15;
+  const NOTICE_VOLT_LOW = 11.8;                // В
+  const NOTICE_VOLT_OK = 12.2;
+  const NOTICE_OPEN_STATES = ["open", "partial", "tilted", "ajar"];
+  const NOTICE_WINDOW_NAMES = ["переднее левое", "переднее правое", "заднее левое", "заднее правое"];
+  const NOTICE_CAR_COMMANDS = ["get_windows_state", "get_trunk_state", "get_sunroof_state"];
+  let unread = 0;                              // непрочитанные уведомления, пока чат закрыт
+  let pillTimer = 0;
+  const noticeLast = {};                       // окно, багажник, люк: было ли открыто в прошлый раз
+  const noticeLevel = {};                      // топливо и АКБ: уже сообщили о низком уровне
+  const mailSeen = new Set();                  // id писем, которые уже видели
+  let mailReady = false;                       // первый список писем запомнен
+  const calendarSent = new Set();              // события, о которых уже сказали
+
+  function tomskClock() {
+    return new Date(Date.now() + TOMSK_OFFSET_MS).toISOString().slice(11, 16);
+  }
+
+  function updateBadge() {
+    const badge = document.getElementById("assistant-badge");
+    if (!badge) return;
+    badge.textContent = unread > 99 ? "99+" : String(unread);
+    badge.classList.toggle("on", unread > 0);
+  }
+
+  // Плашка рядом со значком: только в режиме обложки и ненадолго.
+  function showPill(text, detail) {
+    const cover = document.getElementById("assistant-cover");
+    if (!cover || !document.body.classList.contains("player-expanded")) return;
+    cover.querySelector(".assistant-pill small").textContent = detail ? text + ": " + detail : text;
+    cover.classList.add("has-pill");
+    clearTimeout(pillTimer);
+    pillTimer = setTimeout(() => cover.classList.remove("has-pill"), NOTICE_PILL_MS);
+  }
+
+  // Карточка в чате: источник и время сверху, заголовок и подробность ниже. Текст только через textContent.
+  function addNotice(source, text, detail) {
+    ensureSheet();
+    const log = sheet.querySelector(".assistant-log");
+    const row = document.createElement("div");
+    row.className = "assistant-notice-row";
+    const av = document.createElement("span");
+    av.className = "assistant-notice-av";
+    av.innerHTML = avatarMarkup(26);
+    const card = document.createElement("div");
+    card.className = "assistant-notice";
+    const head = document.createElement("div");
+    head.className = "assistant-notice-head";
+    const who = document.createElement("span");
+    who.textContent = source;
+    const when = document.createElement("span");
+    when.className = "assistant-notice-time";
+    when.textContent = tomskClock();
+    head.append(who, when);
+    const title = document.createElement("div");
+    title.className = "assistant-notice-title";
+    title.textContent = text;
+    card.append(head, title);
+    if (detail) {
+      const sub = document.createElement("div");
+      sub.className = "assistant-notice-detail";
+      sub.textContent = detail;
+      card.appendChild(sub);
+    }
+    row.append(av, card);
+    log.appendChild(row);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  // Одно уведомление: карточка в чате, а если чат закрыт — счётчик на значке и плашка.
+  function notify(source, text, detail) {
+    ensureSheet();
+    addNotice(source, text, detail || "");
+    if (!sheet.hidden) return;   // чат открыт: водитель уже видит
+    unread += 1;
+    updateBadge();
+    showPill(text, detail || "");
+  }
+
+  function carIsOpen(value) {
+    return typeof value === "string" && NOTICE_OPEN_STATES.includes(value);
+  }
+
+  // true, если с прошлого раза состояние стало «открыто». Первое значение только запоминается.
+  function carTurnedOpen(key, open) {
+    const known = Object.prototype.hasOwnProperty.call(noticeLast, key);
+    const was = noticeLast[key] === true;
+    noticeLast[key] = open;
+    return known && open && !was;
+  }
+
+  // Ответы состояния машины приходят из hero-widgets.js (applyCarStateCommand) — на главном экране и в обложке.
+  document.addEventListener("car-state-response", event => {
+    const detail = event.detail || {};
+    const response = detail.response;
+    if (!response || typeof response !== "object" || response.success === false) return;
+    if (detail.cmd === "get_windows_state" && Array.isArray(response.windows)) {
+      response.windows.forEach((w, i) => {
+        if (!w || !w.available) return;
+        const index = typeof w.window === "number" ? w.window : i;
+        if (carTurnedOpen("window:" + index, carIsOpen(w.state))) {
+          notify("Машина", "Открыто окно", NOTICE_WINDOW_NAMES[index] || "окно " + (index + 1));
+        }
+      });
+    } else if (detail.cmd === "get_trunk_state" && response.available && typeof response.state === "string") {
+      if (carTurnedOpen("trunk", carIsOpen(response.state))) notify("Машина", "Открыт багажник");
+    } else if (detail.cmd === "get_sunroof_state" && response.available && typeof response.state === "string") {
+      if (carTurnedOpen("roof", carIsOpen(response.state))) notify("Машина", "Открыт люк");
+    }
+  });
+
+  // Низкий уровень: уведомляем при переходе вниз; снова взводим только после возврата выше порога, чтобы не мигало на границе.
+  function lowLevel(key, value, low, ok) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return false;   // 0 или пусто — нет данных
+    const known = Object.prototype.hasOwnProperty.call(noticeLevel, key);
+    const was = noticeLevel[key] === true;
+    const now = was ? value < ok : value < low;
+    noticeLevel[key] = now;
+    return known && now && !was;
+  }
+
+  function checkLevels() {
+    if (typeof tiggoState === "undefined") return;
+    if (lowLevel("fuel", tiggoState.fuel, NOTICE_FUEL_LOW, NOTICE_FUEL_OK)) {
+      notify("Машина", "Мало топлива", Math.round(tiggoState.fuel) + " %");
+    }
+    if (lowLevel("volt", tiggoState.voltage, NOTICE_VOLT_LOW, NOTICE_VOLT_OK)) {
+      notify("Машина", "Низкий заряд АКБ", tiggoState.voltage.toFixed(1).replace(".", ",") + " В");
+    }
+  }
+
+  // Новые письма — по id из списка Google-хаба. Первый список запоминаем без уведомлений; письма из «Отправленных» не сообщаем.
+  function mailDetail(item) {
+    const subject = String(item.subject || "(без темы)");
+    const from = String(item.from || "");
+    return (subject + (from ? " · " + from : "")).slice(0, 140);
+  }
+
+  function checkMail() {
+    if (typeof window.googleHubMailItems !== "function") return;
+    const items = window.googleHubMailItems();
+    if (!Array.isArray(items)) return;
+    const fresh = [];
+    items.forEach(item => {
+      const id = String((item && (item.threadId || item.id)) || "");
+      if (!id || mailSeen.has(id)) return;
+      mailSeen.add(id);
+      if (mailReady && item.folder !== "sent") fresh.push(item);
+    });
+    while (mailSeen.size > 300) mailSeen.delete(mailSeen.values().next().value);
+    mailReady = true;
+    if (fresh.length === 1) notify("Google · Почта", "Новое письмо", mailDetail(fresh[0]));
+    else if (fresh.length > 1) notify("Google · Почта", "Новых писем: " + fresh.length, mailDetail(fresh[0]));
+  }
+
+  // События, которые начинаются в ближайшие 15 минут. События на весь день без времени не сообщаем.
+  function checkCalendar() {
+    if (typeof window.launcherSchedule !== "function") return;
+    const today = new Date(Date.now() + TOMSK_OFFSET_MS).toISOString().slice(0, 10);
+    let items = [];
+    try {
+      items = window.launcherSchedule(today, today).items || [];
+    } catch (error) {
+      return;
+    }
+    const now = Date.now();
+    items.forEach(item => {
+      if (!item || !item.start) return;
+      const at = Date.parse(today + "T" + String(item.start).padStart(5, "0") + ":00+07:00");
+      if (!Number.isFinite(at) || at <= now || at - now > NOTICE_CAL_LEAD_MS) return;
+      const key = today + " " + item.start + " " + item.title;
+      if (calendarSent.has(key)) return;
+      calendarSent.add(key);
+      while (calendarSent.size > 200) calendarSent.delete(calendarSent.values().next().value);
+      const minutes = Math.max(1, Math.round((at - now) / 60000));
+      notify("Календарь", "Через " + minutes + " мин", String(item.title || "Событие"));
+    });
+  }
+
+  // Опрос машины в обложке. На главном экране окна и люк опрашивает hero-widgets.js; в обложке тот опрос стоит,
+  // поэтому здесь свой, редкий, и только три команды состояния.
+  function pollCarCover() {
+    if (!document.body.classList.contains("player-expanded") || !bridge.has("requestCarCommandAsync")) return;
+    NOTICE_CAR_COMMANDS.forEach((cmd, i) => setTimeout(() => {
+      bridge.requestCarCommandAsync("carst_" + cmd + "_" + Date.now(), JSON.stringify({ cmd }));
+    }, i * 300));
+  }
+
+  function noticeTick() {
+    pollCarCover();
+    checkLevels();
+    checkCalendar();
+  }
+
+  window.addEventListener("google-calendar-updated", () => {
+    checkMail();
+    checkCalendar();
+  });
+  setTimeout(noticeTick, 4000);
+  setInterval(noticeTick, NOTICE_TICK_MS);
+
+  // Фильтр слияния плашки и значка: невидимый SVG в документе, на него ссылается CSS (#assistant-cover.has-pill).
+  function injectGoo() {
+    if (document.getElementById("assistant-goo")) return;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.id = "assistant-goo";
+    svg.setAttribute("width", "0");
+    svg.setAttribute("height", "0");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.position = "absolute";
+    svg.innerHTML = '<defs><filter id="assistant-goo-filter" x="-30%" y="-60%" width="160%" height="220%" color-interpolation-filters="sRGB">' +
+      '<feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b"/>' +
+      '<feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" result="g"/>' +
+      '<feComposite in="SourceGraphic" in2="g" operator="atop"/></filter></defs>';
+    document.body.appendChild(svg);
+  }
+
+  // Значок ассистента и плашка только в режиме обложки (CSS показывает их при body.player-expanded). По ним открывается чат.
   function bindButton() {
     if (document.getElementById("open-assistant")) return;
+    injectGoo();
+    const cover = document.createElement("div");
+    cover.id = "assistant-cover";
+    const pill = document.createElement("div");
+    pill.className = "assistant-pill";
+    pill.innerHTML = "<b>Ассистент</b><small></small>";
+    pill.addEventListener("click", () => window.openAssistantChat());
     const button = document.createElement("button");
     button.type = "button";
     button.id = "open-assistant";
@@ -1213,7 +1461,12 @@
     button.title = "Ассистент";
     button.innerHTML = avatarMarkup(40);
     button.addEventListener("click", () => window.openAssistantChat());
-    document.body.appendChild(button);
+    cover.append(pill, button);
+    document.body.appendChild(cover);
+    const badge = document.createElement("div");
+    badge.id = "assistant-badge";
+    document.body.appendChild(badge);
+    updateBadge();
   }
   bindButton();
 })();
