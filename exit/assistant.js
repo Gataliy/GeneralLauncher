@@ -35,9 +35,12 @@
   const GIGA_CHAT_URL = "https://gigachat.devices.sberbank.ru/api/v1/chat/completions";
   const GIGA_MODEL = "GigaChat";
   const GIGA_SCOPE = "GIGACHAT_API_PERS";
-  // Схема ответа для GigaChat (response_format типа json_schema, как в SDK gigachat): reply — текст, action — объект или null.
+  // Схемы ответа для GigaChat (response_format типа json_schema, как в SDK gigachat): reply — текст, action — действие.
+  // Сначала со схемой, где action может быть null (union), затем без union (action — объект, необязательный), затем без схемы.
   // Проверку действий по-прежнему делает validAction.
-  const GIGA_REPLY_SCHEMA = { type: "object", properties: { reply: { type: "string" }, action: { type: ["object", "null"] } }, required: ["reply", "action"] };
+  const GIGA_SCHEMA_UNION = { type: "object", properties: { reply: { type: "string" }, action: { type: ["object", "null"] } }, required: ["reply", "action"] };
+  const GIGA_SCHEMA_PLAIN = { type: "object", properties: { reply: { type: "string" }, action: { type: "object" } }, required: ["reply"] };
+  const GIGA_SCHEMAS = [GIGA_SCHEMA_UNION, GIGA_SCHEMA_PLAIN];
   const SEARCH_KEY = "generic_launcher_assistant_search_v1";   // поиск в интернете: "off" или "gemini"
   const GEMINI_HOST = "https://generativelanguage.googleapis.com/";
   const SEARCH_TIMEOUT_MS = 25000;                             // поиск и ответ по его результатам дольше обычного запроса
@@ -112,7 +115,7 @@
   const CAR_LOCK_MOVING_KMH = 1;      // как SPEED_LOCK_KMH на главном экране: замок на ходу не переключаем
   let lastUserText = "";              // реплика, на которую отвечает модель: по ней проверяем слова про машину и письма
   let gigaToken = { key: "", value: "", expires: 0 };   // токен GigaChat только в памяти: живёт около получаса
-  let gigaSchemaRejected = false;     // GigaChat отказал в схеме ответа: дальше шлём без неё
+  let gigaSchemaStage = 0;            // какая схема из GIGA_SCHEMAS сейчас в ходу; равно длине списка — без схемы
   let promptMail = [];                // письма, которые модель видела в списке: по номеру из него берём threadId
   // Команды из README манифеста JCarTools (раздел «Команды runEnum»): климат, сиденья, обогревы, рециркуляция, медиа, громкость.
   // Окна, люк, шторка, багажник и замок сюда не входят: они в CAR_ACTIONS выше.
@@ -760,13 +763,15 @@
     const base = { model: GIGA_MODEL, messages, temperature: 0.3, max_tokens: 4096 };
     let data;
     try {
-      if (!gigaSchemaRejected) {
+      // Цепочка схем: сервер отклонил текущую (400 или 422) — пробуем следующую; когда схемы кончились, шлём без неё.
+      // Место в цепочке помним до перезапуска. Другие ошибки идут наверх.
+      while (gigaSchemaStage < GIGA_SCHEMAS.length) {
         try {
-          data = await postGiga({ ...base, response_format: { type: "json_schema", schema: GIGA_REPLY_SCHEMA } }, token);
+          data = await postGiga({ ...base, response_format: { type: "json_schema", schema: GIGA_SCHEMAS[gigaSchemaStage] } }, token);
+          break;
         } catch (error) {
-          // Сервер не принял схему: дальше без неё, и в этой сессии схему больше не пробуем. Другие ошибки идут наверх.
           if (!error || (error.status !== 400 && error.status !== 422)) throw error;
-          gigaSchemaRejected = true;
+          gigaSchemaStage += 1;
         }
       }
       if (!data) data = await postGiga(base, token);
