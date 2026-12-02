@@ -1558,8 +1558,6 @@ body:not(.player-expanded) .hero { padding-top: 26px !important; }
 .calendar-task-title { min-width: 0; font-size: 15px; word-break: break-word; }
 .calendar-task-due { color: #8aa0b8; font-size: 13px; white-space: nowrap; }
 .calendar-task-done { flex-shrink: 0; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .16); background: transparent; color: inherit; font: inherit; font-size: 14px; }
-.calendar-task-drive { display: none; margin: 0; font-size: 13px; color: #ffb4a8; }
-.calendar-tasks.locked .calendar-task-drive { display: block; }
 .calendar-tasks button:disabled, .calendar-tasks input:disabled, .calendar-tasks select:disabled { opacity: .45; }
 /* Settings: accent colour dots and the glass card style. */
 .set-sheet .set-row .accent-dot { flex: 0 0 34px; width: 34px !important; height: 34px !important; min-width: 0 !important; min-height: 34px !important; border-radius: 50% !important; border: 2px solid transparent; padding: 0; background: var(--dot) !important; }
@@ -1801,7 +1799,6 @@ body:not(.player-expanded) .hero { padding-top: 26px !important; }
 :root[data-theme="light"] .calendar-nav, :root[data-theme="light"] .calendar-today, :root[data-theme="light"] .calendar-add, :root[data-theme="light"] .calendar-month, :root[data-theme="light"] .calendar-day, :root[data-theme="light"] .calendar-event, :root[data-theme="light"] .calendar-form input[type="text"], :root[data-theme="light"] .calendar-times input { background: #ffffff !important; border-color: #d5dce6 !important; }
 :root[data-theme="light"] .calendar-task-form input, :root[data-theme="light"] .calendar-task-list, :root[data-theme="light"] .calendar-task-add, :root[data-theme="light"] .calendar-task-done { background: #ffffff !important; border-color: #d5dce6 !important; color: #1c2736 !important; }
 :root[data-theme="light"] .calendar-task-row { background: rgba(0, 0, 0, .04) !important; }
-:root[data-theme="light"] .calendar-task-drive { color: #b03a2e; }
 :root[data-theme="light"] .calendar-cell.today { background: rgba(47, 111, 180, .12) !important; border-color: #2f6fb4 !important; color: #1c2736 !important; }
 :root[data-theme="light"] .calendar-day.selected, :root[data-theme="light"] .calendar-month.selected { background: #2f6fb4 !important; color: #ffffff !important; }
 /* Visualizer under the music card (viz.js). */

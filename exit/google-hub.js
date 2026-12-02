@@ -3,7 +3,7 @@
 // Всё из Google идёт через Apps Script. Адрес, ключи и лента вводятся в Настройках, вкладка Google, хранятся на этом устройстве и в код не попадают.
 // Контракт (как у хаба): GET {адрес}?secret=…&_ts=…&listId=…&action=… → { ok, events[], tasks[], taskLists[], mail[], contacts[], news[] }.
 // Действия: addTask и completeTask (с listId), addEvent (title, start, location), replyMail и deleteMail (threadId), getNews (feedUrl, newsApiKey).
-// На ходу письма не отправляются и не удаляются; задачи и события добавляются и отмечаются из виджета и ассистента.
+// Письма, задачи и события работают и на ходу: ограничений по скорости здесь нет.
 // Погода Томска — в карточке на главном экране (weather.js).
 (function () {
   const URL_KEY = "generic_launcher_google_url_v1";
@@ -79,7 +79,6 @@
   function execUrl() { return readStored(URL_KEY, "").trim(); }
   function secret() { return readStored(SECRET_KEY, "").trim(); }
   function activeList() { return readStored(LIST_KEY, "").trim() || "@default"; }
-  function moving() { return typeof state !== "undefined" && !!state && typeof state.speedKmh === "number" && state.speedKmh > 0; }
 
   function injectStyle() {
     if (document.getElementById("google-hub-style")) return;
@@ -196,7 +195,6 @@
   window.googleHubAddTask = async function (title) {
     const text = String(title || "").trim();
     if (!text) return { ok: false, reason: "Напишите текст задачи." };
-    if (moving()) return { ok: false, reason: "На ходу задачи не добавляем." };
     if (!execUrl()) return { ok: false, reason: NOT_CONNECTED };
     const ok = await run({ action: "addTask", title: text });
     return ok ? { ok: true } : { ok: false, reason: "Не удалось добавить задачу: " + lastError };
@@ -206,7 +204,6 @@
   window.googleHubCompleteTask = async function (taskId) {
     const id = String(taskId || "").trim();
     if (!id) return { ok: false, reason: "Не найдена задача." };
-    if (moving()) return { ok: false, reason: "На ходу задачи не отмечаем." };
     if (!execUrl()) return { ok: false, reason: NOT_CONNECTED };
     const ok = await run({ action: "completeTask", taskId: id });
     return ok ? { ok: true } : { ok: false, reason: "Не удалось отметить задачу: " + lastError };
@@ -220,34 +217,31 @@
     return run({});
   };
 
-  // Used by the assistant after the driver confirms: adds an event to the Google calendar. start is ISO with the offset (+07:00).
+  // Used by the assistant: adds an event to the Google calendar. start is ISO with the offset (+07:00).
   window.googleHubAddEvent = async function (title, start, location) {
     const text = String(title || "").trim();
     if (!text) return { ok: false, reason: "Напишите название события." };
-    if (moving()) return { ok: false, reason: "На ходу события не добавляем." };
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(start || ""))) return { ok: false, reason: "Не поняла время события." };
     if (!execUrl()) return { ok: false, reason: NOT_CONNECTED };
     const ok = await run({ action: "addEvent", title: text, start: String(start), location: String(location || "") });
     return ok ? { ok: true } : { ok: false, reason: "Не удалось добавить событие: " + lastError };
   };
 
-  // Used by the assistant after the driver confirms: sends a reply to a message from the mail list.
+  // Used by the assistant: sends a reply to a message from the mail list.
   window.googleHubReplyMail = async function (threadId, body) {
     const id = String(threadId || "").trim();
     const text = String(body || "").trim();
     if (!id) return { ok: false, reason: "Не нашла это письмо." };
     if (!text) return { ok: false, reason: "Напишите текст ответа." };
-    if (moving()) return { ok: false, reason: "На ходу письма не отправляем." };
     if (!execUrl()) return { ok: false, reason: NOT_CONNECTED };
     const ok = await run({ action: "replyMail", threadId: id, body: text });
     return ok ? { ok: true } : { ok: false, reason: "Не удалось отправить ответ: " + lastError };
   };
 
-  // Used by the assistant after the driver confirms: deletes a message from the mail list.
+  // Used by the assistant: deletes a message from the mail list.
   window.googleHubDeleteMail = async function (threadId) {
     const id = String(threadId || "").trim();
     if (!id) return { ok: false, reason: "Не нашла это письмо." };
-    if (moving()) return { ok: false, reason: "На ходу письма не удаляем." };
     if (!execUrl()) return { ok: false, reason: NOT_CONNECTED };
     const ok = await run({ action: "deleteMail", threadId: id });
     return ok ? { ok: true } : { ok: false, reason: "Не удалось удалить письмо: " + lastError };
