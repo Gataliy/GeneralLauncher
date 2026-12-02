@@ -4,7 +4,7 @@
 // команду климата, событие в Google-календаре, задачу в Google Tasks, ответ на письмо или удаление письма, факт для памяти, забытый факт или открытое приложение.
 // Всё из чата выполняется сразу, без «Да»: команды машины, климат, приложения, календарь, задачи, письма и память. Память хранится на этом устройстве (MEMORY_KEY) и вставляется в системный промпт
 // вместе со списком приложений магнитолы и сводкой привычек из журнала поездок (trips.js).
-// В режиме «Гибрид» разговор сначала идёт в GigaChat (ключ GIGA_KEY_KEY), если он задан и поиск выключен; команды всегда сначала в Groq. Сбой — резерв, затем Groq.
+// Команды и разговор в каскаде: Groq, затем GigaChat (ключ GIGA_KEY_KEY, если задан), затем резерв. В режиме «Гибрид» разговор сначала идёт в GigaChat, если поиск выключен; команды всегда сначала в Groq.
 // «задача: …» в модель не уходит: задачу добавляет Google-хаб (window.googleHubAddTask, google-hub.js).
 // Команда климата уходит в очередь лаунчера (enqueueEnumCommand). Список команд совпадает с ALLOWED ниже.
 // Окна, люк, шторка, багажник и центральный замок: отдельный список CAR_ACTIONS (action.name = car_command). Выполняются сразу,
@@ -18,7 +18,10 @@
 (function () {
   const GROQ_URL ="https://api.groq.com/openai/v1/chat/completions";
   const DEFAULT_MODEL = "openai/gpt-oss-120b";
-  const DEFAULT_FALLBACK_MODEL = "llama-3.3-70b-versatile";
+  const DEFAULT_FALLBACK_MODEL = "openai/gpt-oss-20b";   // запасная: отдельный лимит у Groq, в продакшене
+  // Groq снял эти модели с бесплатного и разработческого тарифа (llama-3.3-70b-versatile — 16 авг 2026, qwen/qwen3.6-27b — 14 сен 2026).
+  // Сохранённое в Настройках старое имя не используем: берём запасную по умолчанию.
+  const RETIRED_FALLBACK_MODELS = ["llama-3.3-70b-versatile", "qwen/qwen3.6-27b"];
   const DEFAULT_BACKUP_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";   // Gemini, OpenAI-совместимый адрес
   const DEFAULT_BACKUP_MODEL = "gemini-2.5-flash";
   const KEY_KEY = "generic_launcher_assistant_groq_key_v1";
@@ -304,8 +307,8 @@
     '<label>Резервный провайдер: адрес (https://…/chat/completions)<input type="text" class="assistant-backup-url" autocomplete="off"></label>' +
     '<label>Резервный провайдер: ключ<input type="password" class="assistant-backup-key" autocomplete="off"></label>' +
     '<label>Резервный провайдер: модель<input type="text" class="assistant-backup-model" autocomplete="off"></label>' +
-    '<label>GigaChat: ключ авторизации (нужен для разговора в «Гибриде»)<input type="password" class="assistant-giga-key" autocomplete="off"></label>' +
-    '<label>Режим работы<select class="assistant-mode"><option value="cascade">Каскад: Groq → резерв</option><option value="hybrid">Гибрид: команды Groq, разговор — GigaChat, резерв</option></select></label>' +
+    '<label>GigaChat: ключ авторизации (запасной для команд и разговора; в «Гибриде» отвечает первым)<input type="password" class="assistant-giga-key" autocomplete="off"></label>' +
+    '<label>Режим работы<select class="assistant-mode"><option value="cascade">Каскад: Groq → GigaChat → резерв</option><option value="hybrid">Гибрид: команды Groq, разговор — GigaChat, резерв</option></select></label>' +
     '<label>Поиск в интернете<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option></select></label>' +
     '<label>Что ассистент помнит о вас (по одной записи в строке)<textarea class="assistant-memory" rows="4"></textarea></label>' +
     '<p class="assistant-hint">Ключи и память хранятся на этом устройстве. С каждым вопросом к модели уходят память, список приложений магнитолы, сводка поездок и показания автомобиля (наружная температура, топливо). Ключ Groq уходит только в Groq, ключ резервного провайдера — только на его адрес. Резервный провайдер нужен, если Groq не отвечает (например, без VPN). В режиме «Гибрид» команды сначала идут в Groq, разговор — сначала в резервный провайдер; если первый не ответил, отвечает второй. С поиском в интернете разговор идёт в Gemini, который ищет в Google; текст вопроса и ключ Gemini уходят в Google. Поиск работает, только если резервный провайдер — Gemini. Адрес и модель резервного провайдера уже заполнены (Gemini), достаточно вставить ключ; чтобы выключить резерв, очистите его ключ. Пароли и номера карт сюда не пишите.</p>' +
@@ -403,7 +406,7 @@
   function fillSettings() {
     settingsRoot.querySelector(".assistant-key").value = readStored(KEY_KEY, "");
     settingsRoot.querySelector(".assistant-model").value = readStored(MODEL_KEY, DEFAULT_MODEL);
-    settingsRoot.querySelector(".assistant-fallback").value = readStored(FALLBACK_KEY, DEFAULT_FALLBACK_MODEL);
+    settingsRoot.querySelector(".assistant-fallback").value = readFallback();
     settingsRoot.querySelector(".assistant-backup-url").value = readStored(BACKUP_URL_KEY, DEFAULT_BACKUP_URL);
     settingsRoot.querySelector(".assistant-backup-key").value = readStored(BACKUP_KEY_KEY, "");
     settingsRoot.querySelector(".assistant-backup-model").value = readStored(BACKUP_MODEL_KEY, DEFAULT_BACKUP_MODEL);
@@ -769,18 +772,25 @@
     return text.trim();
   }
 
+  // Запасная модель из Настроек; пустая или снятая с Groq — запасная по умолчанию.
+  function readFallback() {
+    const saved = readStored(FALLBACK_KEY, "").trim();
+    return saved && !RETIRED_FALLBACK_MODELS.includes(saved) ? saved : DEFAULT_FALLBACK_MODEL;
+  }
+
+  // Ошибка показывается от основной модели: ошибка запасной раньше подменяла её (например, 404 у снятой модели).
   async function askModel(key, messages) {
-    const models = [...new Set([readStored(MODEL_KEY, DEFAULT_MODEL).trim(), readStored(FALLBACK_KEY, DEFAULT_FALLBACK_MODEL).trim()].filter(Boolean))];
-    let lastError = null;
+    const models = [...new Set([readStored(MODEL_KEY, DEFAULT_MODEL).trim(), readFallback()].filter(Boolean))];
+    let firstError = null;
     for (const model of models) {
       try {
         return await callModel(GROQ_URL, model, key, messages);
       } catch (error) {
-        lastError = error;
+        if (!firstError) firstError = error;
         if (error && error.status === 401) break;
       }
     }
-    throw lastError || new Error("Нет модели");
+    throw firstError || new Error("Нет модели");
   }
 
   // Резервный провайдер включён, если есть ключ, а адрес (только https) и модель заданы или взяты по умолчанию (Gemini). Иначе null.
@@ -855,16 +865,18 @@
   }
 
   // Порядок провайдеров для одного запроса: первым спрашиваем основного, при сбое — второго.
-  // В режиме «Каскад» всегда сначала Groq. В «Гибриде» команды идут сначала в Groq, разговор — в резервный провайдер.
+  // Команды всегда сначала в Groq, потом GigaChat, потом резервный провайдер. Разговор: в «Гибриде» сначала GigaChat (если поиск выключен).
   // Провайдер без ключа или без настроенного адреса в список не попадает; пустой список — ни одного ключа.
   function providerOrder(text) {
     const hybrid = readStored(MODE_KEY, MODE_CASCADE) === MODE_HYBRID;
     const search = searchOn();
+    const command = isCommandText(text);
     // Разговор в гибриде сначала у GigaChat, если задан его ключ и поиск выключен; команды всегда сначала у Groq.
-    if (hybrid && !search && !isCommandText(text)) return ["gigachat", "backup", "groq"].filter(hasProvider);
+    if (hybrid && !search && !command) return ["gigachat", "backup", "groq"].filter(hasProvider);
     // Разговор идёт в резерв первым в гибриде и когда включён поиск: ответ опирается на результаты Gemini.
-    const names = isCommandText(text) || !(hybrid || search) ? ["groq", "backup"] : ["backup", "groq"];
-    return names.filter(hasProvider);
+    if (!command && (hybrid || search)) return ["backup", "groq"].filter(hasProvider);
+    // Команды и разговор в каскаде: Groq, затем GigaChat (обычно доступен без VPN), затем резерв.
+    return ["groq", "gigachat", "backup"].filter(hasProvider);
   }
 
   // Провайдер доступен, если у него есть ключ (и для резерва — настроенный адрес и модель).
