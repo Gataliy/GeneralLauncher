@@ -215,7 +215,6 @@ function ensureCalendarSheet() {
     '<input id="calendar-task-input" type="text" maxlength="200" placeholder="Новая задача" autocomplete="off">' +
     '<button type="submit" class="calendar-task-add" id="calendar-task-add">Добавить</button></form>' +
     '<p class="calendar-error" id="calendar-task-error" aria-live="polite"></p>' +
-    '<p class="calendar-task-drive">На ходу задачи не добавляем и не отмечаем.</p>' +
     '<div class="calendar-task-rows" id="calendar-task-rows"></div></section>' +
     '<button type="button" class="calendar-today" id="calendar-today">Сегодня</button></div>';
   sheet.addEventListener("click", event => {
@@ -378,9 +377,6 @@ function renderEventsBlock() {
 
 // The Google tasks block under the day's events: open tasks with "Готово", the list they come from, and a box to add one.
 // The box is never re-rendered, so what is typed stays while the lists update.
-function taskLocked() {
-  return typeof state !== "undefined" && !!state && typeof state.speedKmh === "number" && state.speedKmh > 0;
-}
 
 function googleConnected() {
   try {
@@ -421,20 +417,16 @@ function renderTasksBlock() {
   syncTaskLock();
 }
 
-// Adding, marking done and changing the list are off while the car moves and while a task request runs.
+// Adding, marking done and changing the list are off while a task request runs.
 function syncTaskLock() {
   const box = document.getElementById("calendar-tasks");
   if (!box) return;
-  const locked = taskLocked();
-  box.classList.toggle("locked", locked);
-  const input = document.getElementById("calendar-task-input");
   const add = document.getElementById("calendar-task-add");
   const select = document.getElementById("calendar-task-list");
-  if (input) input.disabled = locked;
-  if (add) add.disabled = locked || taskBusy;
-  if (select) select.disabled = locked || taskBusy;
+  if (add) add.disabled = taskBusy;
+  if (select) select.disabled = taskBusy;
   box.querySelectorAll("[data-task-done]").forEach(node => {
-    node.disabled = locked || taskBusy || !node.dataset.taskDone;
+    node.disabled = taskBusy || !node.dataset.taskDone;
   });
 }
 
@@ -662,10 +654,4 @@ function checkReminders() {
 
 setTimeout(checkReminders, 2000);
 setInterval(checkReminders, 20000);
-
-// The tasks block follows the car: while it moves, adding and marking done are off (see syncTaskLock).
-setInterval(() => {
-  const sheet = document.getElementById("calendar-sheet");
-  if (sheet && !sheet.hidden) syncTaskLock();
-}, 1000);
 
