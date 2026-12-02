@@ -35,6 +35,9 @@
   const GIGA_CHAT_URL = "https://gigachat.devices.sberbank.ru/api/v1/chat/completions";
   const GIGA_MODEL = "GigaChat";
   const GIGA_SCOPE = "GIGACHAT_API_PERS";
+  // Схема ответа для GigaChat (response_format типа json_schema, как в SDK gigachat): reply — текст, action — объект или null.
+  // Проверку действий по-прежнему делает validAction.
+  const GIGA_REPLY_SCHEMA = { type: "object", properties: { reply: { type: "string" }, action: { type: ["object", "null"] } }, required: ["reply", "action"] };
   const SEARCH_KEY = "generic_launcher_assistant_search_v1";   // поиск в интернете: "off" или "gemini"
   const GEMINI_HOST = "https://generativelanguage.googleapis.com/";
   const SEARCH_TIMEOUT_MS = 25000;                             // поиск и ответ по его результатам дольше обычного запроса
@@ -109,6 +112,7 @@
   const CAR_LOCK_MOVING_KMH = 1;      // как SPEED_LOCK_KMH на главном экране: замок на ходу не переключаем
   let lastUserText = "";              // реплика, на которую отвечает модель: по ней проверяем слова про машину и письма
   let gigaToken = { key: "", value: "", expires: 0 };   // токен GigaChat только в памяти: живёт около получаса
+  let gigaSchemaRejected = false;     // GigaChat отказал в схеме ответа: дальше шлём без неё
   let promptMail = [];                // письма, которые модель видела в списке: по номеру из него берём threadId
   // Команды из README манифеста JCarTools (раздел «Команды runEnum»): климат, сиденья, обогревы, рециркуляция, медиа, громкость.
   // Окна, люк, шторка, багажник и замок сюда не входят: они в CAR_ACTIONS выше.
@@ -741,17 +745,31 @@
     return gigaToken.value;
   }
 
+  function postGiga(body, token) {
+    return gigaRequest(GIGA_CHAT_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json", authorization: "Bearer " + token },
+      body: JSON.stringify(body)
+    });
+  }
+
   async function askGigaChat(messages) {
     const key = gigaKey();
     if (!key) throw new Error("Ключ GigaChat не задан");
     const token = await gigaAccessToken(key);
+    const base = { model: GIGA_MODEL, messages, temperature: 0.3, max_tokens: 4096 };
     let data;
     try {
-      data = await gigaRequest(GIGA_CHAT_URL, {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json", authorization: "Bearer " + token },
-        body: JSON.stringify({ model: GIGA_MODEL, messages, temperature: 0.3, max_tokens: 4096 })
-      });
+      if (!gigaSchemaRejected) {
+        try {
+          data = await postGiga({ ...base, response_format: { type: "json_schema", schema: GIGA_REPLY_SCHEMA } }, token);
+        } catch (error) {
+          // Сервер не принял схему: дальше без неё, и в этой сессии схему больше не пробуем. Другие ошибки идут наверх.
+          if (!error || (error.status !== 400 && error.status !== 422)) throw error;
+          gigaSchemaRejected = true;
+        }
+      }
+      if (!data) data = await postGiga(base, token);
     } catch (error) {
       // Токен мог истечь: забываем его, чтобы следующий вопрос получил новый.
       if (error && error.status === 401) gigaToken = { key: "", value: "", expires: 0 };
