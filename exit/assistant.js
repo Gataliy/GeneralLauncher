@@ -190,6 +190,8 @@
   .assistant-head h3 { margin: 0; font-size: 24px; font-weight: 600; }
   .assistant-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .assistant-close { width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--surface-soft); color: var(--text); font-size: 26px; cursor: pointer; }
+  .assistant-head-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+  .assistant-clear { min-height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: var(--surface-soft); color: var(--text); font: inherit; font-size: 16px; cursor: pointer; }
   .assistant-log { flex: 1 1 auto; min-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px; }
   .assistant-msg { margin: 0; max-width: 85%; padding: 10px 14px; border-radius: 24px; font-size: 17px; line-height: 1.35; white-space: pre-wrap; word-break: break-word; }
   .assistant-msg.user { align-self: flex-end; background: rgba(111, 195, 250, .18); }
@@ -212,6 +214,12 @@
   .assistant-time { margin: -4px 6px 0; font-size: 12px; color: var(--muted); }
   .assistant-time.user { align-self: flex-end; }
   .assistant-time.assistant { align-self: flex-start; }
+  .assistant-entry { display: flex; flex-direction: column; gap: 8px; }
+  .assistant-entry.selected > .assistant-msg, .assistant-entry.selected > .assistant-notice-row > .assistant-notice { box-shadow: 0 0 0 2px var(--accent); }
+  .assistant-del { display: none; align-self: flex-start; min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: var(--surface-soft); color: #ffb4a8; font: inherit; font-size: 15px; cursor: pointer; }
+  .assistant-entry.selected > .assistant-del { display: inline-flex; align-items: center; }
+  .assistant-entry.from-user > .assistant-del { align-self: flex-end; }
+  :root[data-theme="light"] .assistant-del { color: #b03a2e; }
   .assistant-settings { font-size: 15px; color: var(--muted); }
   .assistant-settings label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
   .assistant-settings input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font-size: 15px; }
@@ -230,6 +238,7 @@
   `;
 
   const history = [];   // последние реплики для контекста; только в памяти, на диск не пишутся
+  let turnSeq = 0;      // номер хода: вопрос и ответ помнят его, чтобы удаление убрало их из контекста
   let pending = null;   // действие, ожидающее подтверждения
   let busy = false;
   let sheet = null;
@@ -327,7 +336,7 @@
     sheet.hidden = true;
     window.addEventListener("resize", fitAboveCoverPlayer);
     sheet.innerHTML = '<div class="forecast-card assistant-card" role="dialog" aria-label="Ассистент">' +
-      '<div class="assistant-head"><div class="assistant-title">' + avatarMarkup(28) + '<h3>Ассистент</h3></div><button type="button" class="assistant-close" aria-label="Закрыть">×</button></div>' +
+      '<div class="assistant-head"><div class="assistant-title">' + avatarMarkup(28) + '<h3>Ассистент</h3></div><div class="assistant-head-actions"><button type="button" class="assistant-clear" aria-label="Очистить чат" title="Очистить чат">Очистить чат</button><button type="button" class="assistant-close" aria-label="Закрыть">×</button></div></div>' +
       '<div class="assistant-log" aria-live="polite"></div>' +
       '<div class="assistant-confirm" hidden><p class="assistant-confirm-text"></p>' +
       '<div class="assistant-confirm-actions"><button type="button" data-act="yes">Да</button><button type="button" data-act="no">Нет</button></div></div>' +
@@ -338,6 +347,7 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg></button></form>' +
       '<p class="assistant-note"></p></div>';
     sheet.querySelector(".assistant-close").addEventListener("click", () => { stopListening(); sheet.hidden = true; });
+    sheet.querySelector(".assistant-clear").addEventListener("click", clearChat);
     // Закрытие по подложке, как у плейлиста.
     sheet.addEventListener("click", event => { if (event.target === sheet) { stopListening(); sheet.hidden = true; } });
     sheet.querySelector(".assistant-mic").addEventListener("click", toggleMic);
@@ -406,25 +416,63 @@
 
   function setNote(text) { sheet.querySelector(".assistant-note").textContent = text; }
 
+  // Очистка чата: убирает реплики и карточки из окна и контекст, который уходит модели. Память и настройки не трогает.
+  function clearChat() {
+    sheet.querySelector(".assistant-log").replaceChildren();
+    history.length = 0;
+    setPending(null);
+  }
+
   // Текст реплик вставляется через textContent: ответ модели никогда не становится разметкой.
   // У реплик водителя и ассистента есть время по Томску; системные строки о действиях без времени.
-  function addBubble(role, text) {
+  function addBubble(role, text, turnId) {
     const log = sheet.querySelector(".assistant-log");
     const bubble = document.createElement("p");
     bubble.className = "assistant-msg " + role;
     bubble.textContent = text;
-    log.appendChild(bubble);
+    const parts = [bubble];
     if (role === "user" || role === "assistant") {
       const time = document.createElement("span");
       time.className = "assistant-time " + role;
       time.textContent = tomskClock();
-      log.appendChild(time);
+      parts.push(time);
     }
+    addEntry(log, parts, turnId);
     log.scrollTop = log.scrollHeight;
   }
 
-  function remember(userText, reply) {
-    history.push({ role: "user", text: userText }, { role: "model", text: reply });
+  // Каждое сообщение и карточка — отдельный блок: касание выделяет, «Удалить» убирает блок из окна.
+  // У вопроса и ответа один номер хода: при удалении ход уходит и из контекста модели.
+  function addEntry(log, parts, turnId) {
+    const entry = document.createElement("div");
+    entry.className = "assistant-entry";
+    if (parts[0].classList.contains("user")) entry.classList.add("from-user");
+    if (turnId) entry.dataset.turn = String(turnId);
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "assistant-del";
+    del.textContent = "Удалить";
+    del.addEventListener("click", event => {
+      event.stopPropagation();
+      if (turnId) forgetTurn(turnId);
+      entry.remove();
+    });
+    entry.append(...parts, del);
+    entry.addEventListener("click", () => {
+      const wasSelected = entry.classList.contains("selected");
+      log.querySelectorAll(".assistant-entry.selected").forEach(node => node.classList.remove("selected"));
+      if (!wasSelected) entry.classList.add("selected");
+    });
+    log.appendChild(entry);
+    return entry;
+  }
+
+  function forgetTurn(turnId) {
+    for (let i = history.length - 1; i >= 0; i--) if (history[i].turn === turnId) history.splice(i, 1);
+  }
+
+  function remember(userText, reply, turnId) {
+    history.push({ role: "user", text: userText, turn: turnId }, { role: "model", text: reply, turn: turnId });
     if (history.length > HISTORY_TURNS * 2) history.splice(0, history.length - HISTORY_TURNS * 2);
   }
 
@@ -1211,7 +1259,8 @@
 
   async function ask(text) {
     lastUserText = text;
-    addBubble("user", text);
+    const turnId = ++turnSeq;
+    addBubble("user", text, turnId);
     setPending(null);
     const order = providerOrder(text);
     if (!order.length) {
@@ -1237,9 +1286,10 @@
         // Если повтор не прошёл проверку, остаётся первый ответ, и его источники тоже.
         if (!validAction(parsed.action)) lastSources = firstSources;
       }
-      remember(text, parsed.reply);
+      // Если вопрос удалили, пока ждали ответ, его в контекст не возвращаем.
+      if (sheet.querySelector('.assistant-entry[data-turn="' + turnId + '"]')) remember(text, parsed.reply, turnId);
       const shown = lastSources.length ? parsed.reply + "\n\nИсточники: " + lastSources.join(", ") : parsed.reply;
-      addBubble("assistant", shown);
+      addBubble("assistant", shown, turnId);
       const pendingAction = validAction(parsed.action);
       if (pendingAction) await runAction(pendingAction);
     } catch (error) {
@@ -1353,7 +1403,7 @@
       card.appendChild(sub);
     }
     row.append(av, card);
-    log.appendChild(row);
+    addEntry(log, [row]);
     log.scrollTop = log.scrollHeight;
   }
 
