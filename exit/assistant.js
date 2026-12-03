@@ -4,7 +4,7 @@
 // команду климата, событие в Google-календаре, задачу в Google Tasks, ответ на письмо или удаление письма, факт для памяти, забытый факт или открытое приложение.
 // Всё из чата выполняется сразу, без «Да»: команды машины, климат, приложения, календарь, задачи, письма и память. Память хранится на этом устройстве (MEMORY_KEY) и вставляется в системный промпт
 // вместе со списком приложений магнитолы и сводкой привычек из журнала поездок (trips.js).
-// Команды и разговор: Groq, затем GigaChat (ключ GIGA_KEY_KEY, если задан), затем резерв. Поиск в интернете — действие web_search: Groq его предлагает, Gemini или встроенный поиск Groq выполняют, как выбрано в настройках.
+// Команды и разговор: Groq, затем GigaChat (ключ GIGA_KEY_KEY, если задан), затем резерв, затем Yandex (через облачную функцию). Поиск в интернете — действие web_search: Groq его предлагает, Gemini или встроенный поиск Groq выполняют, как выбрано в настройках.
 // «задача: …» в модель не уходит: задачу добавляет Google-хаб (window.googleHubAddTask, google-hub.js).
 // Команда климата уходит в очередь лаунчера (enqueueEnumCommand). Список команд совпадает с ALLOWED ниже.
 // Окна, люк, шторка, багажник и центральный замок: отдельный список CAR_ACTIONS (action.name = car_command). Выполняются сразу,
@@ -45,6 +45,8 @@
   const SEARCH_GROQ_MODEL = "openai/gpt-oss-120b";              // у этой модели Groq есть встроенный browser_search
   const GEMINI_HOST = "https://generativelanguage.googleapis.com/";
   const SEARCH_TIMEOUT_MS = 25000;                             // поиск и ответ по его результатам дольше обычного запроса
+  const YANDEX_URL_KEY = "generic_launcher_assistant_yandex_url_v1";       // адрес облачной функции-посредника Yandex (только https)
+  const YANDEX_SECRET_KEY = "generic_launcher_assistant_yandex_secret_v1";  // общий секрет функции: уходит только на её адрес
   const MEMORY_KEY = "generic_launcher_assistant_memory_v1";
   const MEMORY_MAX = 20;              // записей о пользователе
   const MEMORY_FACT_MAX = 200;        // символов в одной записи
@@ -314,8 +316,12 @@
     '<div class="assistant-block"><h4 class="assistant-block-title">GigaChat</h4>' +
     '<label>GigaChat: ключ авторизации (запасной, если Groq не ответил)<input type="text" class="assistant-giga-key assistant-secret" autocomplete="off"></label>' +
     '</div>' +
+    '<div class="assistant-block"><h4 class="assistant-block-title">Yandex Cloud (через функцию)</h4>' +
+    '<label>Адрес функции-посредника (https://…)<input type="text" class="assistant-yandex-url" autocomplete="off"></label>' +
+    '<label>Секрет функции (SECRET)<input type="text" class="assistant-yandex-secret assistant-secret" autocomplete="off"></label>' +
+    '</div>' +
     '<div class="assistant-block"><h4 class="assistant-block-title">Поиск и память</h4>' +
-    '<label>Поиск в интернете<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option><option value="groq">Groq (встроенный поиск, ключ Groq)</option></select></label>' +
+    '<label>Поиск в интернете<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option><option value="groq">Groq (встроенный поиск, ключ Groq)</option><option value="yandex">Yandex Search API (через функцию)</option></select></label>' +
     '<label>Что ассистент помнит о вас (по одной записи в строке)<textarea class="assistant-memory" rows="4"></textarea></label>' +
     '</div>' +
     '<button type="button" class="assistant-save">Сохранить</button><p class="assistant-settings-note"></p></div>'
@@ -398,14 +404,17 @@
       writeStored(BACKUP_KEY_KEY, settingsRoot.querySelector(".assistant-backup-key").value.trim());
       writeStored(BACKUP_MODEL_KEY, settingsRoot.querySelector(".assistant-backup-model").value.trim());
       writeStored(GIGA_KEY_KEY, settingsRoot.querySelector(".assistant-giga-key").value.trim());
+      writeStored(YANDEX_URL_KEY, settingsRoot.querySelector(".assistant-yandex-url").value.trim());
+      writeStored(YANDEX_SECRET_KEY, settingsRoot.querySelector(".assistant-yandex-secret").value.trim());
       const searchMode = settingsRoot.querySelector(".assistant-search-mode").value;
-      writeStored(SEARCH_KEY, searchMode === "gemini" || searchMode === "groq" ? searchMode : "off");
+      writeStored(SEARCH_KEY, searchMode === "gemini" || searchMode === "groq" || searchMode === "yandex" ? searchMode : "off");
       setMemory(settingsRoot.querySelector(".assistant-memory").value.split("\n"));
-      const gigaTalks = !!gigaKey();   // GigaChat отвечает, если Groq не ответил
+      const gigaTalks = !!gigaKey() || yandexReady();   // GigaChat или Yandex отвечают, если Groq не ответил
       if (!readStored(KEY_KEY, "") && !readBackup() && !gigaTalks) setSettingsNote("Ключ удалён: ассистент не будет отвечать, пока ключ не задан.");
       else if (readStored(BACKUP_KEY_KEY, "") && !readBackup()) setSettingsNote("Сохранено. Резервный провайдер не включён: адрес должен начинаться с https://.");
       else if (readStored(SEARCH_KEY, "off") === "gemini" && !searchOn()) setSettingsNote("Поиск включён, но резервный провайдер — не Gemini: поиск не работает.");
       else if (readStored(SEARCH_KEY, "off") === "groq" && !searchOn()) setSettingsNote("Поиск через Groq нужен ключ Groq.");
+      else if (readStored(SEARCH_KEY, "off") === "yandex" && !searchOn()) setSettingsNote("Поиск через Yandex: укажите адрес и секрет функции.");
       else setSettingsNote("Сохранено");
   }
 
@@ -417,6 +426,8 @@
     settingsRoot.querySelector(".assistant-backup-key").value = readStored(BACKUP_KEY_KEY, "");
     settingsRoot.querySelector(".assistant-backup-model").value = readStored(BACKUP_MODEL_KEY, DEFAULT_BACKUP_MODEL);
     settingsRoot.querySelector(".assistant-giga-key").value = readStored(GIGA_KEY_KEY, "");
+    settingsRoot.querySelector(".assistant-yandex-url").value = readStored(YANDEX_URL_KEY, "");
+    settingsRoot.querySelector(".assistant-yandex-secret").value = readStored(YANDEX_SECRET_KEY, "");
     settingsRoot.querySelector(".assistant-search-mode").value = readStored(SEARCH_KEY, "off");
     settingsRoot.querySelector(".assistant-memory").value = readMemory().join("\n");
     setSettingsNote(readStored(KEY_KEY, "") ? "" : "Ключ Groq ещё не задан. Укажите его во вкладке «Ассистент» в Настройках.");
@@ -715,6 +726,11 @@
   // Ответ читаем как у Groq; JSON-режима у GigaChat нет, формат задаёт промпт.
   function gigaKey() { return readStored(GIGA_KEY_KEY, "").trim().replace(/^Basic\s+/i, ""); }
 
+  // Yandex через облачную функцию-посредника: адрес и секрет из настроек. Адрес — только https.
+  function yandexUrl() { const url = readStored(YANDEX_URL_KEY, "").trim(); return /^https:\/\//i.test(url) ? url : ""; }
+  function yandexSecret() { return readStored(YANDEX_SECRET_KEY, "").trim(); }
+  function yandexReady() { return !!yandexUrl() && !!yandexSecret(); }
+
   function requestId() {
     if (globalThis.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
     return "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => ((Math.random() * 16) | 0).toString(16));
@@ -861,6 +877,7 @@
       const backup = readBackup();
       return backup && backup.url.startsWith(GEMINI_HOST) ? { kind: "gemini", model: backup.model, key: backup.key } : null;
     }
+    if (mode === "yandex") return yandexReady() ? { kind: "yandex", model: "", key: "" } : null;
     return null;
   }
 
@@ -959,17 +976,57 @@
     }
   }
 
-  // Порядок провайдеров для одного запроса: Groq, затем GigaChat, затем резервный провайдер. Одинаково для всех запросов:
+  // Запрос к облачной функции-посреднику Yandex (action: chat или search). Прямые запросы из браузера к Yandex Cloud не поддерживаются,
+  // поэтому идём через функцию. Тело — text/plain без заголовков: такой запрос не требует предварительной проверки CORS.
+  // Ключи Yandex лежат в самой функции; сюда уходят только её адрес и общий секрет.
+  async function callYandexFunction(payload) {
+    const url = yandexUrl();
+    if (!url || !yandexSecret()) throw new Error("Yandex не настроен");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SEARCH_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify({ ...payload, secret: yandexSecret() }),
+        signal: controller.signal
+      });
+      let data = {};
+      try { data = await response.json(); } catch (error) { data = {}; }
+      if (!response.ok) {
+        const error = new Error("HTTP " + response.status);
+        error.status = response.status;
+        error.detail = String(data?.error || "").replace(/\s+/g, " ").trim().slice(0, 160);
+        throw error;
+      }
+      const text = typeof data.text === "string" ? data.text.trim() : "";
+      if (!text) throw new Error("Пустой ответ от Yandex");
+      return { text, sources: Array.isArray(data.sources) ? data.sources.slice(0, 3).map(String) : [] };
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        const timeout = new Error("Yandex не ответил вовремя");
+        timeout.timeout = true;
+        throw timeout;
+      }
+      if (error instanceof TypeError) error.network = true;
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Порядок провайдеров для одного запроса: Groq, затем GigaChat, затем резервный провайдер, затем Yandex. Одинаково для всех запросов:
   // все фразы сначала у Groq. Поиск в интернете — отдельным действием web_search, а не порядком провайдеров.
   // Провайдер без ключа или без настроенного адреса в список не попадает; пустой список — ни одного ключа.
   function providerOrder() {
-    return ["groq", "gigachat", "backup"].filter(hasProvider);
+    return ["groq", "gigachat", "backup", "yandex"].filter(hasProvider);
   }
 
   // Провайдер доступен, если у него есть ключ (и для резерва — настроенный адрес и модель).
   function hasProvider(name) {
     if (name === "groq") return !!readStored(KEY_KEY, "").trim();
     if (name === "gigachat") return !!gigaKey();
+    if (name === "yandex") return yandexReady();
     return !!readBackup();
   }
 
@@ -984,6 +1041,7 @@
       try {
         if (name === "groq") return await askModel(readStored(KEY_KEY, "").trim(), messages);
         if (name === "gigachat") return await askGigaChat(messages);
+        if (name === "yandex") return (await callYandexFunction({ action: "chat", messages })).text;
         const backup = readBackup();
         if (!backup) throw new Error("Резервный провайдер не задан");
         return await callModel(backup.url, backup.model, backup.key, messages);
@@ -996,6 +1054,7 @@
       const error = errors[failed[0]];
       error.backup = failed[0] === "backup";
       error.gigachat = failed[0] === "gigachat";
+      error.yandex = failed[0] === "yandex";
       throw error;
     }
     // Не ответили несколько провайдеров: ошибка перечисляет каждого.
@@ -1228,12 +1287,15 @@
       if (!provider) { addBubble("system", "Поиск в интернете выключен: включите его во вкладке «Ассистент» в Настройках."); return; }
       setNote("Ищу в интернете…");
       try {
-        const result = await (provider.kind === "groq" ? callGroqSearch : callGeminiSearch)(provider.model, provider.key, [
+        const result = provider.kind === "yandex"
+          ? await callYandexFunction({ action: "search", query: action.query })
+          : await (provider.kind === "groq" ? callGroqSearch : callGeminiSearch)(provider.model, provider.key, [
           { role: "system", content: "Отвечай по-русски, коротко и по делу, без markdown. Опирайся на результаты поиска и ничего не выдумывай." },
           { role: "user", content: action.query }
         ]);
         addBubble("assistant", result.sources.length ? result.text + "\n\nИсточники: " + result.sources.join(", ") : result.text);
       } catch (error) {
+        if (provider.kind === "yandex") error.yandex = true;
         console.error("[Generic Launcher] assistant search", error);
         addBubble("system", failureText(error));
       }
@@ -1304,12 +1366,13 @@
   // Что показать, если модель не ответила: ключ, лимит или связь. Ошибка резервного провайдера называет его.
   function failureText(error) {
     if (error && error.both) {
-      const label = { groq: "Groq", backup: "Резервный провайдер", gigachat: "GigaChat" };
+      const label = { groq: "Groq", backup: "Резервный провайдер", gigachat: "GigaChat", yandex: "Yandex" };
       return "Ассистент недоступен. " + error.parts.map(part => label[part.name] + ": " + reasonOf(part.error)).join(". ") + ".";
     }
-    const who = error && error.backup ? "Резервный провайдер" : error && error.gigachat ? "GigaChat" : "Groq";
-    const whom = error && error.backup ? "резервного провайдера" : error && error.gigachat ? "GigaChat" : "Groq";
-    const withWho = error && error.backup ? "резервным провайдером" : error && error.gigachat ? "GigaChat" : "Groq";
+    const isYandex = !!(error && error.yandex);
+    const who = error && error.backup ? "Резервный провайдер" : error && error.gigachat ? "GigaChat" : isYandex ? "Yandex" : "Groq";
+    const whom = error && error.backup ? "резервного провайдера" : error && error.gigachat ? "GigaChat" : isYandex ? "Yandex" : "Groq";
+    const withWho = error && error.backup ? "резервным провайдером" : error && error.gigachat ? "GigaChat" : isYandex ? "Yandex" : "Groq";
     if (error && error.status === 401) return who + " не принял ключ. Проверьте его во вкладке «Ассистент» в Настройках.";
     if (error && error.status === 429) return "Лимит " + whom + " исчерпан. Попробуйте позже.";
     if (error && error.timeout) return who + " не ответил вовремя. Попробуйте ещё раз.";
