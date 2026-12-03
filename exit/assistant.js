@@ -298,13 +298,13 @@
   // Поля подключения живут во вкладке «Ассистент» окна «Настройки» (settings.js), а не в окне чата.
   const SETTINGS_FORM = (
     '<div class="assistant-settings">' +
-    '<label>Ключ Groq (gsk_…)<input type="password" class="assistant-key" autocomplete="off"></label>' +
+    '<label>Ключ Groq (gsk_…)<input type="text" class="assistant-key assistant-secret" autocomplete="off"></label>' +
     '<label>Основная модель<input type="text" class="assistant-model" autocomplete="off" placeholder="' + DEFAULT_MODEL + '"></label>' +
     '<label>Запасная модель<input type="text" class="assistant-fallback" autocomplete="off" placeholder="' + DEFAULT_FALLBACK_MODEL + '"></label>' +
     '<label>Резервный провайдер: адрес (https://…/chat/completions)<input type="text" class="assistant-backup-url" autocomplete="off"></label>' +
-    '<label>Резервный провайдер: ключ<input type="password" class="assistant-backup-key" autocomplete="off"></label>' +
+    '<label>Резервный провайдер: ключ<input type="text" class="assistant-backup-key assistant-secret" autocomplete="off"></label>' +
     '<label>Резервный провайдер: модель<input type="text" class="assistant-backup-model" autocomplete="off"></label>' +
-    '<label>GigaChat: ключ авторизации (запасной, если Groq не ответил)<input type="password" class="assistant-giga-key" autocomplete="off"></label>' +
+    '<label>GigaChat: ключ авторизации (запасной, если Groq не ответил)<input type="text" class="assistant-giga-key assistant-secret" autocomplete="off"></label>' +
     '<label>Поиск в интернете<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option></select></label>' +
     '<label>Что ассистент помнит о вас (по одной записи в строке)<textarea class="assistant-memory" rows="4"></textarea></label>' +
     '<p class="assistant-hint">Ключи и память хранятся на этом устройстве. С каждым вопросом к модели уходят память, список приложений магнитолы, сводка поездок и показания автомобиля (наружная температура, топливо). Ключ Groq уходит только в Groq, ключ резервного провайдера — только на его адрес. Резервный провайдер нужен, если Groq не отвечает (например, без VPN). Поиск в интернете: если он включён, Groq может попросить Gemini поискать в Google; текст запроса и ключ Gemini уходят в Google. Поиск работает, только если резервный провайдер — Gemini. Адрес и модель резервного провайдера уже заполнены (Gemini), достаточно вставить ключ; чтобы выключить резерв, очистите его ключ. Пароли и номера карт сюда не пишите.</p>' +
