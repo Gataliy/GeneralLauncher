@@ -1,0 +1,357 @@
+// Развлечения и быстрые ответы ассистента: погода, новости, анекдоты, скороговорки, стихи, факты, загадки, викторина и «Быки и коровы».
+// Идёт перед Groq: window.assistantFun(text) возвращает готовый текст или null. Если реплика не про развлечения,
+// вернётся null, и её получит обычный ассистент. Реплики с глаголом команды (открой, закрой, включи, ответь и т. п.) сюда не попадают.
+// Тексты шуток, загадок, стихов и фактов пишет GigaChat (window.assistantGigaPlain, ключ из Настроек, вкладка «Ассистент»).
+// Погода: Open-Meteo, без ключа, как в weather.js. Новости: лента Google-хаба (window.assistantNews), отдельного ключа нет.
+// Викторина, «Быки и коровы» и ответ на загадку живут в памяти: после перезапуска лаунчера сбрасываются.
+(function () {
+  const GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search";
+  const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
+  const TOMSK = { lat: 56.4977, lon: 84.9744, label: "Томске" };
+  const NEWS_COUNT = 5;          // заголовков в одном ответе
+  const QUESTION_MAX = 500;      // длина реплики, которую отдаём GigaChat
+  const FUN_TEMPERATURE = 0.9;   // выше обычного, чтобы тексты не повторялись
+  const NET_TIMEOUT_MS = 8000;
+  const FUN_RULES = "Отвечай по-русски, только текстом, без вступления, пояснений и markdown. " +
+    "Без мата и без шуток про национальности, религию и другие группы людей.";
+  const NO_GIGA_TEXT = "Для шуток, загадок и стихов нужен ключ GigaChat: укажите его во вкладке «Ассистент» в Настройках.";
+
+  // Глаголы команд: такие реплики всегда уходят обычному ассистенту (окна, люк, климат, приложения, письма, задачи).
+  // Границы слов: \b в JavaScript не считает кириллицу буквами, поэтому конец слова проверяем вручную.
+  const COMMAND_RE = /^\s*(открой|открыть|закрой|закрыть|запусти|запустить|включи|включить|выключи|выключить|поставь|поставить|установи|удали|удалить|ответь|напиши|позвони|сделай|разблокируй|заблокируй|сними|подними|опусти|задача)(?![а-яё])/i;
+  const STOP_RE = /(?<![а-яё])(хватит|стоп|закончи|заверши|достаточно)(?![а-яё])/i;
+  const WEATHER_RE = /погод/i;
+  const CITY_RE = /погод[а-яё]*.*?(?<![а-яё])(?:в|во|по)\s+([а-яё-]+)/i;
+  const NEWS_RE = /новост/i;
+  const NEWS_MORE_RE = /ещ[её](?![а-яё]).*новост/i;
+  const RIDDLE_RE = /загадк/i;
+  const ANSWER_ASK_RE = /^\s*((скажи|назови|а|так)\s+)?((какой|что\s+за|что)\s+)?ответ[\s?!.]*$/i;
+  const QUIZ_RE = /викторин/i;
+  const QUIZ_SKIP_RE = /^\s*(ответ|не знаю|дальше|пропусти|пропустить|сдаюсь)(?![а-яё])/i;
+  const BC_RE = /быки\s+(и\s+)?коров|быков\s+и\s+коров/i;
+
+  const FUN_TASKS = [
+    [/анекдот|шутк/i, "Ты рассказываешь анекдоты в автомобильном ассистенте. Анекдот короткий, в три-пять строк. " +
+      "Если просят про конкретную тему, держись её. " + FUN_RULES],
+    [/скороговорк/i, "Ты говоришь скороговорки в автомобильном ассистенте. Придумай одну весёлую скороговорку в две-три строки, " +
+      "которую трудно выговорить. " + FUN_RULES],
+    [/стишок|стихотворен|(?<![а-яё])стихи?(?![а-яё])/i, "Ты читаешь стишки в автомобильном ассистенте. Сочини короткий смешной стишок из четырёх строк. " +
+      FUN_RULES],
+    [/интересн[а-яё]*\s+факт/i, "Ты рассказываешь интересные факты в автомобильном ассистенте. Расскажи один факт в двух-трёх предложениях. " +
+      "Если не уверен, что факт точный, выбери другой. " + FUN_RULES],
+  ];
+  const RIDDLE_SYSTEM = "Ты загадываешь загадки в автомобильном ассистенте. Придумай одну короткую загадку, которую можно отгадать. " +
+    "Ответь в два шага: первая строка — сама загадка, вторая строка — «ОТВЕТ:» и ответ из одного-двух слов. " + FUN_RULES;
+  const CITY_PROMPT = "Ты переводишь название города. Ответь только английским названием этого города в именительном падеже, " +
+    "одним словом, без пояснений и знаков препинания.";
+
+  // Вопросы викторины: [вопрос, варианты ответа в нижнем регистре, как показать правильный ответ].
+  const QUIZ = [
+    ["Какая планета самая большая в Солнечной системе?", ["юпитер"], "Юпитер"],
+    ["Сколько ног у паука?", ["восемь", "8"], "восемь"],
+    ["Какой химический символ у золота?", ["au", "ау"], "Au"],
+    ["Какой город является столицей Австралии?", ["канберра"], "Канберра"],
+    ["Какое животное самое высокое на Земле?", ["жираф"], "жираф"],
+    ["Сколько сторон у шестиугольника?", ["шесть", "6"], "шесть"],
+    ["Кто написал роман «Война и мир»?", ["толстой"], "Лев Толстой"],
+    ["Сколько планет в Солнечной системе?", ["восемь", "8"], "восемь"],
+    ["Какой газ больше всего в воздухе?", ["азот"], "азот"],
+    ["Сколько минут в часе?", ["шестьдесят", "60"], "шестьдесят"],
+    ["В какой стране находится город Каир?", ["египет"], "Египет"],
+    ["Как называется самый большой океан?", ["тихий"], "Тихий океан"],
+    ["Сколько будет семь умножить на восемь?", ["пятьдесят шесть", "56"], "пятьдесят шесть"],
+    ["Какая птица не умеет летать и живёт в Антарктиде?", ["пингвин"], "пингвин"],
+    ["Кто был первым человеком в космосе?", ["гагарин"], "Юрий Гагарин"],
+    ["Сколько цветов в радуге?", ["семь", "7"], "семь"],
+    ["Какой металл жидкий при комнатной температуре?", ["ртуть"], "ртуть"],
+    ["Сколько сердец у осьминога?", ["три", "3"], "три"],
+    ["Какой город является столицей Японии?", ["токио"], "Токио"],
+  ];
+  const NUM_WORDS = new Map([
+    ["ноль", "0"], ["нуль", "0"], ["один", "1"], ["одна", "1"], ["два", "2"], ["две", "2"], ["три", "3"],
+    ["четыре", "4"], ["пять", "5"], ["шесть", "6"], ["семь", "7"], ["восемь", "8"], ["девять", "9"],
+  ]);
+  const NUM_FILLERS = new Set(["это", "число", "моё", "мое", "моя", "мой", "догадка", "пожалуйста", "наверное", "будет", "ну"]);
+
+  // Состояние игр и новостей: только в памяти этой сессии лаунчера.
+  let riddleAnswer = null;   // ответ на загадку, который ещё не назвали
+  let bc = null;             // «Быки и коровы»: { secret, tries }
+  let quiz = null;           // викторина: { idx, score, asked }
+  let newsList = null;       // заголовки, которые читаем по частям
+  let newsPos = 0;
+
+  const hasGiga = () => typeof window.assistantHasGiga === "function" && !!window.assistantHasGiga();
+
+  async function answerFun(text) {
+    const t = String(text || "").trim();
+    if (!t || COMMAND_RE.test(t)) return null;
+    try {
+      if ((bc || quiz) && STOP_RE.test(t)) return endGame();
+      if (bc) {
+        const digits = parseNumbers(t);
+        if (digits && digits.length) return guess(digits);
+      }
+      if (quiz && t.split(/\s+/).length <= 4) {
+        const reply = quizAnswer(t);
+        if (reply !== null) return reply;
+      }
+      if (BC_RE.test(t)) return startBc();
+      if (QUIZ_RE.test(t)) return startQuiz();
+      if (riddleAnswer !== null && ANSWER_ASK_RE.test(t)) return revealRiddle();
+      if (RIDDLE_RE.test(t)) return riddle(t);
+      for (const [rx, system] of FUN_TASKS) {
+        if (rx.test(t)) return funText(t, system);
+      }
+      if (WEATHER_RE.test(t)) return weather(t);
+      if (NEWS_RE.test(t)) return news(t);
+      return null;
+    } catch (error) {
+      console.error("[Generic Launcher] assistant fun", error);
+      return "Сейчас не получилось ответить. Попробуйте ещё раз.";
+    }
+  }
+
+  // ---- тексты от GigaChat ----
+
+  async function funText(t, system) {
+    if (!hasGiga()) return NO_GIGA_TEXT;
+    return window.assistantGigaPlain([
+      { role: "system", content: system },
+      { role: "user", content: t.slice(0, QUESTION_MAX) }
+    ], FUN_TEMPERATURE);
+  }
+
+  async function riddle(t) {
+    if (!hasGiga()) return NO_GIGA_TEXT;
+    const raw = await window.assistantGigaPlain([
+      { role: "system", content: RIDDLE_SYSTEM },
+      { role: "user", content: t.slice(0, QUESTION_MAX) }
+    ], FUN_TEMPERATURE);
+    const m = raw.match(/ответ\s*:/i);
+    if (!m) {
+      riddleAnswer = null;
+      return raw.trim();
+    }
+    const question = raw.slice(0, m.index).trim() || raw.trim();
+    const answer = raw.slice(m.index + m[0].length).trim().split("\n")[0].replace(/\.+$/, "").trim().slice(0, 20).trim();
+    riddleAnswer = answer || null;
+    return question;
+  }
+
+  function revealRiddle() {
+    const answer = riddleAnswer;
+    riddleAnswer = null;
+    return "Ответ: " + answer + ".";
+  }
+
+  // ---- погода: Open-Meteo, без ключа ----
+
+  async function weather(t) {
+    try {
+      const m = t.match(CITY_RE);
+      let place = { lat: TOMSK.lat, lon: TOMSK.lon };
+      let label = TOMSK.label;
+      if (m) {
+        const word = m[1];
+        label = word.charAt(0).toUpperCase() + word.slice(1);
+        const found = await findPlace(word);
+        if (!found) return "Не нашёл город " + word + ".";
+        place = found;
+      } else if (typeof state !== "undefined" && state && state.weatherLocation) {
+        place = { lat: state.weatherLocation.lat, lon: state.weatherLocation.lon };
+        label = "";
+      }
+      const data = await getJson(FORECAST_URL + "?" + new URLSearchParams({
+        latitude: String(place.lat),
+        longitude: String(place.lon),
+        current: "temperature_2m,weather_code,wind_speed_10m",
+        wind_speed_unit: "ms",
+        timezone: "auto",
+      }));
+      const current = data && data.current;
+      if (!current || typeof current.temperature_2m !== "number") throw new Error("no current weather");
+      const temp = Math.round(current.temperature_2m);
+      const wind = Math.round(current.wind_speed_10m || 0);
+      const tempText = (temp < 0 ? "минус " : "") + Math.abs(temp) + " " +
+        plural(Math.abs(temp), ["градус", "градуса", "градусов"]);
+      const windText = wind + " " + plural(wind, ["метр", "метра", "метров"]);
+      const condition = typeof onlineWeatherCondition === "function" ? onlineWeatherCondition(current.weather_code) : "";
+      const head = label ? "В " + label + " сейчас" : "Сейчас";
+      return head + " " + tempText + (condition ? ", " + condition : "") + ", ветер " + windText + " в секунду.";
+    } catch (error) {
+      console.error("[Generic Launcher] assistant weather", error);
+      return "Не получилось узнать погоду. Попробуйте позже.";
+    }
+  }
+
+  // Город ищем по-русски; если не нашли и есть GigaChat, переводим название на английский и ищем снова.
+  async function findPlace(word) {
+    const direct = await geocode(word);
+    if (direct || !hasGiga()) return direct;
+    const english = await window.assistantGigaPlain([
+      { role: "system", content: CITY_PROMPT },
+      { role: "user", content: word }
+    ], 0.1);
+    const name = String(english || "").trim().split("\n")[0].replace(/[.\s]+$/, "");
+    return /^[A-Za-z][A-Za-z\- ]{1,40}$/.test(name) ? geocode(name) : null;
+  }
+
+  async function geocode(name) {
+    const data = await getJson(GEOCODE_URL + "?" + new URLSearchParams({ name, count: "1", language: "ru", format: "json" }));
+    const hit = data && Array.isArray(data.results) ? data.results[0] : null;
+    return hit ? { lat: hit.latitude, lon: hit.longitude } : null;
+  }
+
+  async function getJson(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), NET_TIMEOUT_MS);
+    try {
+      const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return await response.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // ---- новости: лента Google-хаба ----
+
+  async function news(t) {
+    try {
+      if (!(NEWS_MORE_RE.test(t) && newsList)) {
+        const list = typeof window.assistantNews === "function" ? await window.assistantNews() : null;
+        if (list === null) return "Google не подключён: подключите его во вкладке «Google» в Настройках, и я прочитаю новости.";
+        newsList = list.map(item => String(item.title || "")).filter(Boolean);
+        newsPos = 0;
+      }
+      if (!newsList.length) {
+        newsList = null;
+        return "Новостей нет.";
+      }
+      if (newsPos >= newsList.length) {
+        newsList = null;
+        newsPos = 0;
+        return "Новостей больше нет. Спросите «Какие новости?», и я начну сначала.";
+      }
+      const first = newsPos === 0;
+      const picked = newsList.slice(newsPos, newsPos + NEWS_COUNT);
+      newsPos += picked.length;
+      return (first ? "Главные новости: " : "Ещё новости: ") + picked.join("; ") + ".";
+    } catch (error) {
+      console.error("[Generic Launcher] assistant news", error);
+      return "Не получилось прочитать новости. Попробуйте позже.";
+    }
+  }
+
+  // ---- «Быки и коровы» ----
+
+  function startBc() {
+    bc = { secret: newSecret(), tries: 0 };
+    quiz = null;
+    return "Я загадал четыре разные цифры. Назовите первую догадку.";
+  }
+
+  function guess(digits) {
+    if (digits.length !== 4 || new Set(digits).size !== 4) return "Назовите четыре разные цифры.";
+    bc.tries += 1;
+    const { bulls, cows } = bullsCows(bc.secret, digits.join(""));
+    if (bulls === 4) {
+      const text = "Вы угадали за " + bc.tries + " " + plural(bc.tries, ["попытку", "попытки", "попыток"]) +
+        "! Это было " + bc.secret + ". Чтобы сыграть ещё, скажите «Быки и коровы».";
+      bc = null;
+      return text;
+    }
+    if (!bulls && !cows) return "Ни быков, ни коров.";
+    return bulls + " " + plural(bulls, ["бык", "быка", "быков"]) + ", " +
+      cows + " " + plural(cows, ["корова", "коровы", "коров"]) + ".";
+  }
+
+  // Цифры из реплики: «1234», «1 2 3 4» или «один два три четыре». null, если есть посторонние слова.
+  function parseNumbers(t) {
+    const digits = [];
+    const tokens = t.toLowerCase().replace(/ё/g, "е").match(/\d+|[а-я]+/g) || [];
+    for (const token of tokens) {
+      if (/^\d+$/.test(token)) digits.push(...token.split(""));
+      else if (NUM_WORDS.has(token)) digits.push(NUM_WORDS.get(token));
+      else if (!NUM_FILLERS.has(token)) return null;
+    }
+    return digits;
+  }
+
+  function bullsCows(secret, guessed) {
+    let bulls = 0;
+    for (let i = 0; i < 4; i++) if (secret[i] === guessed[i]) bulls += 1;
+    const common = [...new Set(secret)].filter(d => guessed.includes(d)).length;
+    return { bulls, cows: common - bulls };
+  }
+
+  function newSecret() {
+    for (;;) {
+      const pool = "0123456789".split("");
+      const pick = [];
+      while (pick.length < 4) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+      if (pick[0] !== "0") return pick.join("");
+    }
+  }
+
+  // ---- викторина ----
+
+  function startQuiz() {
+    quiz = { idx: Math.floor(Math.random() * QUIZ.length), score: 0, asked: 0 };
+    bc = null;
+    return "Викторина! Первый вопрос: " + QUIZ[quiz.idx][0];
+  }
+
+  function quizAnswer(t) {
+    const accepted = QUIZ[quiz.idx][1];
+    const shown = QUIZ[quiz.idx][2];
+    if (answerOk(t, accepted)) {
+      quiz.score += 1;
+      quiz.asked += 1;
+      return "Верно! Следующий вопрос: " + nextQuestion();
+    }
+    if (QUIZ_SKIP_RE.test(t)) {
+      quiz.asked += 1;
+      return "Нет, правильный ответ: " + shown + ". Следующий вопрос: " + nextQuestion();
+    }
+    return null;
+  }
+
+  function nextQuestion() {
+    const others = QUIZ.map((_, i) => i).filter(i => i !== quiz.idx);
+    quiz.idx = others[Math.floor(Math.random() * others.length)];
+    return QUIZ[quiz.idx][0];
+  }
+
+  function endGame() {
+    if (bc) {
+      const secret = bc.secret;
+      bc = null;
+      return "Игра окончена. Загаданное число было " + secret + ".";
+    }
+    const text = "Викторина окончена. Верных ответов: " + quiz.score + " из " + quiz.asked + ".";
+    quiz = null;
+    return text;
+  }
+
+  // Ответ засчитывается, если вариант стоит в реплике целиком (а не внутри другого слова).
+  function norm(text) {
+    return " " + String(text).toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-я0-9\s]/g, " ").split(/\s+/).filter(Boolean).join(" ") + " ";
+  }
+
+  function answerOk(t, accepted) {
+    const padded = norm(t);
+    return accepted.some(a => padded.includes(" " + norm(a).trim() + " "));
+  }
+
+  function plural(n, forms) {
+    const m = Math.abs(n) % 100;
+    if (m >= 11 && m <= 14) return forms[2];
+    const r = m % 10;
+    if (r === 1) return forms[0];
+    if (r >= 2 && r <= 4) return forms[1];
+    return forms[2];
+  }
+
+  window.assistantFun = answerFun;
+})();

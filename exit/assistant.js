@@ -782,6 +782,31 @@
     return text.trim();
   }
 
+  // Простой текст от GigaChat без схемы ответа: шутки, загадки, стихи и факты (assistant-fun.js).
+  async function askGigaPlain(messages, temperature) {
+    const key = gigaKey();
+    if (!key) throw new Error("Ключ GigaChat не задан");
+    const token = await gigaAccessToken(key);
+    let data;
+    try {
+      data = await postGiga({ model: GIGA_MODEL, messages, temperature, max_tokens: 1024 }, token);
+    } catch (error) {
+      if (error && error.status === 401) gigaToken = { key: "", value: "", expires: 0 };
+      throw error;
+    }
+    const text = data?.choices?.[0]?.message?.content;
+    if (typeof text !== "string" || !text.trim()) throw new Error("Пустой ответ от модели");
+    return text.trim();
+  }
+  // Для assistant-fun.js: тексты GigaChat, наличие ключа и новости из Google-хаба (null, если Google не подключён).
+  window.assistantGigaPlain = askGigaPlain;
+  window.assistantHasGiga = function () { return !!gigaKey(); };
+  window.assistantNews = async function () {
+    if (typeof window.googleHubForAssistant !== "function") return null;
+    const google = await window.googleHubForAssistant();
+    return google.connected ? google.news : null;
+  };
+
   // Запасная модель из Настроек; пустая или снятая с Groq — запасная по умолчанию.
   function readFallback() {
     const saved = readStored(FALLBACK_KEY, "").trim();
@@ -1277,6 +1302,24 @@
     const turnId = ++turnSeq;
     addBubble("user", text, turnId);
     setPending(null);
+    // Развлечения и быстрые ответы (assistant-fun.js) отвечают сами, не уходя в Groq. Если null — реплика идёт обычному ассистенту.
+    if (typeof window.assistantFun === "function") {
+      busy = true;
+      setAvatarBusy(true);
+      setNote("Думаю…");
+      let local = null;
+      try {
+        local = await window.assistantFun(text);
+      } finally {
+        busy = false;
+        setAvatarBusy(false);
+        setNote("");
+      }
+      if (local !== null) {
+        addBubble("assistant", local, turnId);
+        return;
+      }
+    }
     const order = providerOrder();
     if (!order.length) {
       addBubble("system", "Ключ Groq не задан: укажите его во вкладке «Ассистент» в Настройках.");
