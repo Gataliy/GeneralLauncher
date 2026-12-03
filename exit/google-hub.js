@@ -23,10 +23,14 @@
 
   // Стили только для вкладки «Google» окна «Настройки».
   const STYLE = `
-  .gh-save { min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 22px; background: transparent; color: var(--text); font-size: 15px; cursor: pointer; }
+  .gh-save { min-height: 44px; padding: 0 22px; border: 1px solid var(--accent); border-radius: 22px; background: transparent; color: var(--accent); font-size: 15px; font-weight: 600; cursor: pointer; }
   .gh-settings { font-size: 15px; color: var(--muted); }
   .gh-settings label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+  .gh-settings .gh-block { margin: 14px 0; padding: 0 14px 10px; border: 1px solid var(--line); border-radius: 16px; }
+  .gh-settings .gh-block-title { margin: 12px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
   .gh-settings input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font-size: 15px; }
+  .set-sheet .gh-settings input[type] { flex: none; min-height: 44px; padding: 0 12px; border: 1px solid var(--line) !important; border-radius: 12px; background: var(--surface-soft) !important; color: var(--text) !important; font-size: 15px; }
+  :root[data-theme="light"] .set-sheet .gh-settings input[type] { background: var(--surface-soft) !important; color: var(--text) !important; border-color: var(--line) !important; }
   `;
 
   const data = { calendar: [], mail: [], news: [] };
@@ -335,10 +339,14 @@
   // Поля подключения Google живут во вкладке «Google» окна «Настройки» (settings.js).
   const GH_SETTINGS_FORM = (
     '<div class="gh-settings">' +
+    '<div class="gh-block"><h4 class="gh-block-title">Подключение</h4>' +
     '<label>Адрес веб-приложения (/exec)<input type="url" class="gh-url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>' +
     '<label>Ключ (SECRET)<input type="password" class="gh-secret" autocomplete="off"></label>' +
+    '</div>' +
+    '<div class="gh-block"><h4 class="gh-block-title">Новости</h4>' +
     '<label>Ключ NewsAPI (необязательно)<input type="password" class="gh-newsapi" autocomplete="off"></label>' +
     '<label>Лента новостей (RSS)<input type="url" class="gh-feed" autocomplete="off" placeholder="https://…"></label>' +
+    '</div>' +
     '<button type="button" class="gh-save">Сохранить</button><p class="gh-settings-note"></p></div>'
   );
 
