@@ -222,6 +222,7 @@
   :root[data-theme="light"] .assistant-del { color: #b03a2e; }
   .assistant-settings { font-size: 15px; color: var(--muted); }
   .assistant-settings label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+  .assistant-settings .assistant-block-title { margin: 18px 0 0; font-size: 15px; font-weight: 600; color: var(--text); }
   .assistant-settings input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font-size: 15px; }
   .assistant-settings textarea { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font: inherit; font-size: 15px; resize: vertical; }
   .assistant-settings select { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font-size: 15px; }
@@ -298,13 +299,17 @@
   // Поля подключения живут во вкладке «Ассистент» окна «Настройки» (settings.js), а не в окне чата.
   const SETTINGS_FORM = (
     '<div class="assistant-settings">' +
+    '<h4 class="assistant-block-title">Groq</h4>' +
     '<label>Ключ Groq (gsk_…)<input type="text" class="assistant-key assistant-secret" autocomplete="off"></label>' +
     '<label>Основная модель<input type="text" class="assistant-model" autocomplete="off" placeholder="' + DEFAULT_MODEL + '"></label>' +
     '<label>Запасная модель<input type="text" class="assistant-fallback" autocomplete="off" placeholder="' + DEFAULT_FALLBACK_MODEL + '"></label>' +
+    '<h4 class="assistant-block-title">Резервный провайдер</h4>' +
     '<label>Резервный провайдер: адрес (https://…/chat/completions)<input type="text" class="assistant-backup-url" autocomplete="off"></label>' +
     '<label>Резервный провайдер: ключ<input type="text" class="assistant-backup-key assistant-secret" autocomplete="off"></label>' +
     '<label>Резервный провайдер: модель<input type="text" class="assistant-backup-model" autocomplete="off"></label>' +
+    '<h4 class="assistant-block-title">GigaChat</h4>' +
     '<label>GigaChat: ключ авторизации (запасной, если Groq не ответил)<input type="text" class="assistant-giga-key assistant-secret" autocomplete="off"></label>' +
+    '<h4 class="assistant-block-title">Поиск и память</h4>' +
     '<label>Поиск в интернете<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option></select></label>' +
     '<label>Что ассистент помнит о вас (по одной записи в строке)<textarea class="assistant-memory" rows="4"></textarea></label>' +
     '<p class="assistant-hint">Ключи и память хранятся на этом устройстве. С каждым вопросом к модели уходят память, список приложений магнитолы, сводка поездок и показания автомобиля (наружная температура, топливо). Ключ Groq уходит только в Groq, ключ резервного провайдера — только на его адрес. Резервный провайдер нужен, если Groq не отвечает (например, без VPN). Поиск в интернете: если он включён, Groq может попросить Gemini поискать в Google; текст запроса и ключ Gemini уходят в Google. Поиск работает, только если резервный провайдер — Gemini. Адрес и модель резервного провайдера уже заполнены (Gemini), достаточно вставить ключ; чтобы выключить резерв, очистите его ключ. Пароли и номера карт сюда не пишите.</p>' +
