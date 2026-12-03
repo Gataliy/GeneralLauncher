@@ -4,7 +4,7 @@
 // команду климата, событие в Google-календаре, задачу в Google Tasks, ответ на письмо или удаление письма, факт для памяти, забытый факт или открытое приложение.
 // Всё из чата выполняется сразу, без «Да»: команды машины, климат, приложения, календарь, задачи, письма и память. Память хранится на этом устройстве (MEMORY_KEY) и вставляется в системный промпт
 // вместе со списком приложений магнитолы и сводкой привычек из журнала поездок (trips.js).
-// Команды и разговор: Groq, затем GigaChat (ключ GIGA_KEY_KEY, если задан), затем резерв. Поиск в интернете — действие web_search: Groq его предлагает, Gemini выполняет.
+// Команды и разговор: Groq, затем GigaChat (ключ GIGA_KEY_KEY, если задан), затем резерв. Поиск в интернете — действие web_search: Groq его предлагает, Gemini или встроенный поиск Groq выполняют, как выбрано в настройках.
 // «задача: …» в модель не уходит: задачу добавляет Google-хаб (window.googleHubAddTask, google-hub.js).
 // Команда климата уходит в очередь лаунчера (enqueueEnumCommand). Список команд совпадает с ALLOWED ниже.
 // Окна, люк, шторка, багажник и центральный замок: отдельный список CAR_ACTIONS (action.name = car_command). Выполняются сразу,
@@ -41,7 +41,8 @@
   const GIGA_SCHEMA_UNION = { type: "object", properties: { reply: { type: "string" }, action: { type: ["object", "null"] } }, required: ["reply", "action"] };
   const GIGA_SCHEMA_PLAIN = { type: "object", properties: { reply: { type: "string" }, action: { type: "object" } }, required: ["reply"] };
   const GIGA_SCHEMAS = [GIGA_SCHEMA_UNION, GIGA_SCHEMA_PLAIN];
-  const SEARCH_KEY = "generic_launcher_assistant_search_v1";   // поиск в интернете: "off" или "gemini"
+  const SEARCH_KEY = "generic_launcher_assistant_search_v1";   // поиск в интернете: "off", "gemini" (Gemini с Google) или "groq" (встроенный поиск Groq)
+  const SEARCH_GROQ_MODEL = "openai/gpt-oss-120b";              // у этой модели Groq есть встроенный browser_search
   const GEMINI_HOST = "https://generativelanguage.googleapis.com/";
   const SEARCH_TIMEOUT_MS = 25000;                             // поиск и ответ по его результатам дольше обычного запроса
   const MEMORY_KEY = "generic_launcher_assistant_memory_v1";
@@ -222,12 +223,13 @@
   :root[data-theme="light"] .assistant-del { color: #b03a2e; }
   .assistant-settings { font-size: 15px; color: var(--muted); }
   .assistant-settings label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
-  .assistant-settings .assistant-block-title { margin: 18px 0 0; font-size: 15px; font-weight: 600; color: var(--text); }
+  .assistant-settings .assistant-block { margin: 14px 0; padding: 0 14px 10px; border: 1px solid var(--line); border-radius: 16px; }
+  .assistant-settings .assistant-block-title { margin: 12px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
   .assistant-settings input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font-size: 15px; }
   .assistant-settings textarea { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font: inherit; font-size: 15px; resize: vertical; }
   .assistant-settings select { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font-size: 15px; }
-  .assistant-hint { margin: 4px 0 8px; font-size: 14px; color: var(--muted); }
-  .assistant-save { min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 22px; background: transparent; color: var(--text); cursor: pointer; }
+  .assistant-hint { margin: 12px 0; padding: 10px 12px; border-radius: 12px; background: var(--surface-soft); font-size: 13px; line-height: 1.5; color: var(--muted); }
+  .assistant-save { min-height: 44px; padding: 0 22px; border: 1px solid var(--accent); border-radius: 22px; background: transparent; color: var(--accent); font-weight: 600; cursor: pointer; }
   .assistant-note { margin: 0; min-height: 18px; color: var(--muted); font-size: 14px; }
   .assistant-notice-row { display: flex; align-items: flex-start; gap: 8px; max-width: 88%; align-self: flex-start; }
   .assistant-notice-av { width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--surface-soft); border: 1px solid var(--line); display: grid; place-items: center; }
@@ -299,20 +301,24 @@
   // Поля подключения живут во вкладке «Ассистент» окна «Настройки» (settings.js), а не в окне чата.
   const SETTINGS_FORM = (
     '<div class="assistant-settings">' +
-    '<h4 class="assistant-block-title">Groq</h4>' +
+    '<div class="assistant-block"><h4 class="assistant-block-title">Groq</h4>' +
     '<label>Ключ Groq (gsk_…)<input type="text" class="assistant-key assistant-secret" autocomplete="off"></label>' +
     '<label>Основная модель<input type="text" class="assistant-model" autocomplete="off" placeholder="' + DEFAULT_MODEL + '"></label>' +
     '<label>Запасная модель<input type="text" class="assistant-fallback" autocomplete="off" placeholder="' + DEFAULT_FALLBACK_MODEL + '"></label>' +
-    '<h4 class="assistant-block-title">Резервный провайдер</h4>' +
+    '</div>' +
+    '<div class="assistant-block"><h4 class="assistant-block-title">Резервный провайдер</h4>' +
     '<label>Резервный провайдер: адрес (https://…/chat/completions)<input type="text" class="assistant-backup-url" autocomplete="off"></label>' +
     '<label>Резервный провайдер: ключ<input type="text" class="assistant-backup-key assistant-secret" autocomplete="off"></label>' +
     '<label>Резервный провайдер: модель<input type="text" class="assistant-backup-model" autocomplete="off"></label>' +
-    '<h4 class="assistant-block-title">GigaChat</h4>' +
+    '</div>' +
+    '<div class="assistant-block"><h4 class="assistant-block-title">GigaChat</h4>' +
     '<label>GigaChat: ключ авторизации (запасной, если Groq не ответил)<input type="text" class="assistant-giga-key assistant-secret" autocomplete="off"></label>' +
-    '<h4 class="assistant-block-title">Поиск и память</h4>' +
-    '<label>Поиск в интернете<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option></select></label>' +
+    '</div>' +
+    '<div class="assistant-block"><h4 class="assistant-block-title">Поиск и память</h4>' +
+    '<label>Поиск в интернете<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option><option value="groq">Groq (встроенный поиск, ключ Groq)</option></select></label>' +
     '<label>Что ассистент помнит о вас (по одной записи в строке)<textarea class="assistant-memory" rows="4"></textarea></label>' +
-    '<p class="assistant-hint">Ключи и память хранятся на этом устройстве. С каждым вопросом к модели уходят память, список приложений магнитолы, сводка поездок и показания автомобиля (наружная температура, топливо). Ключ Groq уходит только в Groq, ключ резервного провайдера — только на его адрес. Резервный провайдер нужен, если Groq не отвечает (например, без VPN). Поиск в интернете: если он включён, Groq может попросить Gemini поискать в Google; текст запроса и ключ Gemini уходят в Google. Поиск работает, только если резервный провайдер — Gemini. Адрес и модель резервного провайдера уже заполнены (Gemini), достаточно вставить ключ; чтобы выключить резерв, очистите его ключ. Пароли и номера карт сюда не пишите.</p>' +
+    '</div>' +
+    '<p class="assistant-hint">Ключи и память хранятся на этом устройстве. С каждым вопросом к модели уходят память, список приложений магнитолы, сводка поездок и показания автомобиля (наружная температура, топливо). Ключ Groq уходит только в Groq, ключ резервного провайдера — только на его адрес. Резервный провайдер нужен, если Groq не отвечает (например, без VPN). Поиск в интернете: Groq предлагает поиск, а ищет либо Gemini с Google (нужен резервный провайдер — Gemini; ключ Gemini уходит только в Google), либо Groq со встроенным поиском (нужен ключ Groq; запрос уходит в поисковый сервис Groq). Адрес и модель резервного провайдера уже заполнены (Gemini), достаточно вставить ключ; чтобы выключить резерв, очистите его ключ. Пароли и номера карт сюда не пишите.</p>' +
     '<button type="button" class="assistant-save">Сохранить</button><p class="assistant-settings-note"></p></div>'
   );
 
@@ -393,12 +399,14 @@
       writeStored(BACKUP_KEY_KEY, settingsRoot.querySelector(".assistant-backup-key").value.trim());
       writeStored(BACKUP_MODEL_KEY, settingsRoot.querySelector(".assistant-backup-model").value.trim());
       writeStored(GIGA_KEY_KEY, settingsRoot.querySelector(".assistant-giga-key").value.trim());
-      writeStored(SEARCH_KEY, settingsRoot.querySelector(".assistant-search-mode").value === "gemini" ? "gemini" : "off");
+      const searchMode = settingsRoot.querySelector(".assistant-search-mode").value;
+      writeStored(SEARCH_KEY, searchMode === "gemini" || searchMode === "groq" ? searchMode : "off");
       setMemory(settingsRoot.querySelector(".assistant-memory").value.split("\n"));
       const gigaTalks = !!gigaKey();   // GigaChat отвечает, если Groq не ответил
       if (!readStored(KEY_KEY, "") && !readBackup() && !gigaTalks) setSettingsNote("Ключ удалён: ассистент не будет отвечать, пока ключ не задан.");
       else if (readStored(BACKUP_KEY_KEY, "") && !readBackup()) setSettingsNote("Сохранено. Резервный провайдер не включён: адрес должен начинаться с https://.");
       else if (readStored(SEARCH_KEY, "off") === "gemini" && !searchOn()) setSettingsNote("Поиск включён, но резервный провайдер — не Gemini: поиск не работает.");
+      else if (readStored(SEARCH_KEY, "off") === "groq" && !searchOn()) setSettingsNote("Поиск через Groq нужен ключ Groq.");
       else setSettingsNote("Сохранено");
   }
 
@@ -842,11 +850,22 @@
     return { url, key, model };
   }
 
-  // Поиск включён, если выбран Gemini и резервный провайдер — адрес Gemini: ключ Gemini уходит только в Google.
-  function searchOn() {
-    const backup = readBackup();
-    return readStored(SEARCH_KEY, "off") === "gemini" && !!backup && backup.url.startsWith(GEMINI_HOST);
+  // Поиск выбран и настроен: «gemini» — Gemini с Google (резервный провайдер — адрес Gemini; ключ Gemini уходит только в Google),
+  // «groq» — встроенный поиск Groq (нужен ключ Groq). Иначе null.
+  function searchProvider() {
+    const mode = readStored(SEARCH_KEY, "off");
+    if (mode === "groq") {
+      const key = readStored(KEY_KEY, "").trim();
+      return key ? { kind: "groq", model: SEARCH_GROQ_MODEL, key } : null;
+    }
+    if (mode === "gemini") {
+      const backup = readBackup();
+      return backup && backup.url.startsWith(GEMINI_HOST) ? { kind: "gemini", model: backup.model, key: backup.key } : null;
+    }
+    return null;
   }
+
+  function searchOn() { return !!searchProvider(); }
 
   // Названия источников из ответа Gemini (обычно сайт), без повторов, не больше трёх.
   function sourcesOf(meta) {
@@ -886,6 +905,48 @@
       const text = (candidate?.content?.parts || []).map(part => part.text || "").join("").trim();
       if (!text) throw new Error("Пустой ответ от модели");
       return { text, sources: sourcesOf(candidate?.groundingMetadata) };
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        const timeout = new Error("Модель не ответила вовремя");
+        timeout.timeout = true;
+        throw timeout;
+      }
+      if (error instanceof TypeError) error.network = true;
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Groq со встроенным поиском (browser_search у gpt-oss): отдельный запрос без JSON-схемы, с ней поиск не совместим.
+  // Ошибки те же, что у callGeminiSearch. Ответ поиска — текст с пометками источников; отдельного списка Groq не отдаёт.
+  async function callGroqSearch(model, key, messages) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SEARCH_TIMEOUT_MS);
+    try {
+      const response = await fetch(GROQ_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + key },
+        body: JSON.stringify({
+          model: String(model || SEARCH_GROQ_MODEL),
+          messages,
+          tools: [{ type: "browser_search" }],
+          tool_choice: "required",
+          reasoning_effort: "low",
+          max_tokens: 4096
+        }),
+        signal: controller.signal
+      });
+      if (!response.ok) {
+        const error = new Error("HTTP " + response.status);
+        error.status = response.status;
+        error.detail = await groqErrorDetail(response);
+        throw error;
+      }
+      const data = await response.json();
+      const text = data?.choices?.[0]?.message?.content;
+      if (typeof text !== "string" || !text.trim()) throw new Error("Пустой ответ от модели");
+      return { text: text.trim(), sources: [] };
     } catch (error) {
       if (error && error.name === "AbortError") {
         const timeout = new Error("Модель не ответила вовремя");
@@ -1164,11 +1225,11 @@
       return;
     }
     if (action.kind === "search") {
-      const backup = readBackup();
-      if (!backup || !searchOn()) { addBubble("system", "Поиск в интернете выключен: включите его во вкладке «Ассистент» в Настройках."); return; }
+      const provider = searchProvider();
+      if (!provider) { addBubble("system", "Поиск в интернете выключен: включите его во вкладке «Ассистент» в Настройках."); return; }
       setNote("Ищу в интернете…");
       try {
-        const result = await callGeminiSearch(backup.model, backup.key, [
+        const result = await (provider.kind === "groq" ? callGroqSearch : callGeminiSearch)(provider.model, provider.key, [
           { role: "system", content: "Отвечай по-русски, коротко и по делу, без markdown. Опирайся на результаты поиска и ничего не выдумывай." },
           { role: "user", content: action.query }
         ]);

@@ -1697,7 +1697,8 @@ body:not(.player-expanded) .hero { padding-top: 26px !important; }
 :root[data-theme="light"] .set-sheet .set-link { background: #ffffff !important; color: #1c2736 !important; border-color: #c9d2de !important; }
 :root[data-theme="light"] .set-sheet .set-row button.on { background: rgba(47, 111, 180, .12) !important; border-color: #2f6fb4 !important; color: #1c2736 !important; }
 :root[data-theme="light"] .set-sheet .set-row button.primary, :root[data-theme="light"] .set-sheet .about-buttons .primary { background: #2f6fb4 !important; border-color: #2f6fb4 !important; color: #ffffff !important; }
-:root[data-theme="light"] .set-sheet .set-custom input, :root[data-theme="light"] .set-sheet input[type="password"], :root[data-theme="light"] .set-sheet input.assistant-secret, :root[data-theme="light"] .set-sheet input[type="url"] { background: #ffffff !important; color: #1c2736 !important; border-color: #c9d2de !important; }
+:root[data-theme="light"] .set-sheet .set-custom input, :root[data-theme="light"] .set-sheet input[type="password"], :root[data-theme="light"] .set-sheet input[type="url"] { background: #ffffff !important; color: #1c2736 !important; border-color: #c9d2de !important; }
+:root[data-theme="light"] .set-sheet input.assistant-secret { background: var(--surface-soft) !important; color: var(--text) !important; border-color: var(--line) !important; }
 :root[data-theme="light"] .set-sheet .set-custom input::placeholder, :root[data-theme="light"] .set-sheet input::placeholder { color: #8a97a8; }
 :root[data-theme="light"] .set-sheet .set-switch b { color: #5b6b7d; }
 :root[data-theme="light"] .set-sheet .set-item { background: #ffffff; }
