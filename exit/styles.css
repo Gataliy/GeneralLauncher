@@ -1971,3 +1971,10 @@ body.player-expanded #player-stage .hero-bottom.in-stage > #hw-slot-apps { grid-
 .clock-roll { display: inline-block; height: 1em; line-height: 1em; overflow: hidden; vertical-align: bottom; }
 .clock-roll-col { display: flex; flex-direction: column; }
 .clock-roll-col > span { display: block; height: 1em; line-height: 1em; }
+
+/* Лайк текущего трека (player.js): кнопка только в режиме обложки, на главном экране её нет. */
+body:not(.player-expanded) .track-like { display: none !important; }
+body.player-expanded .player-widget.expanded .track-like { width: 56px !important; height: 56px !important; display: grid; place-items: center; padding: 0; background: none !important; border: 0 !important; color: var(--text); }
+body.player-expanded .player-widget.expanded .track-like svg { width: 34px; height: 34px; fill: currentColor; }
+body.player-expanded .player-widget.expanded .track-like.is-on { color: var(--accent); }
+body.player-expanded .player-widget.expanded .track-like:disabled { opacity: .45; }

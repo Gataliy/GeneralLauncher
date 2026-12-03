@@ -3,6 +3,7 @@ const MEDIA_TOGGLE = "TOGGLE_MEDIA_PLAY";
 // Hidden from the picker: the player on the home screen already has prev, play/pause and next.
 const MEDIA_MERGED = ["MEDIA_PLAY", "MEDIA_PAUSE", "MEDIA_NEXT", "MEDIA_BLACK", "MEDIA_PLAY_PAUSE"];
 const PLAY_STATE_KEY = "generic_launcher_play_v1";
+let likeTrackTitle = null;   // название трека, для которого последний раз читали реакцию (лайк)
 
 // PlayStat format is not documented: accept clear text or booleans, otherwise leave the state unknown.
 function parsePlayStat(value) {
@@ -156,6 +157,8 @@ function applyMusicInfo(raw) {
   applyPlayStat(data);
   applyTrackProgress(data);
   document.getElementById("track-title").textContent = data.SongName || data.title || "Музыка не выбрана";
+  const trackTitle = data.SongName || data.title || "";
+  if (trackTitle !== likeTrackTitle) { likeTrackTitle = trackTitle; refreshLikeState(); }
   document.getElementById("track-artist").textContent = data.SongArtist || data.artist || "Исполнитель не указан";
   applySource(typeof data.packageName === "string" ? data.packageName : "");
   const art = document.getElementById("album-art");
@@ -188,6 +191,7 @@ function expandPlayer() {
   // Only the clock, weather and the player stay on screen while the player is open.
   document.body.classList.add("player-expanded");
   readVolume();
+  refreshLikeState();
   // A moment later: the cover starts from its small size and grows (CSS transition).
   setTimeout(() => document.querySelector(".player-widget").classList.add("expanded"), 30);
 }
@@ -302,3 +306,69 @@ function bindVolumeSlider() {
   line.addEventListener("pointercancel", finish);
 }
 bindVolumeSlider();
+
+// Лайк текущего трека Яндекс Музыки через JCarTools: getMusicReaction читает трек и реакцию, setMusicLike ставит или снимает лайк.
+// В API нет команды дизлайка, поэтому кнопка только для лайка. Метод setMusicLike возвращает true, когда команда отправлена;
+// результат проверяем повторным чтением реакции.
+const LIKE_ICON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>';
+
+function readTrackReaction() {
+  const data = parseJson(bridge.call("getMusicReaction", TOKEN), null);
+  if (!data || typeof data !== "object" || data.error) return null;
+  return {
+    trackId: typeof data.trackId === "string" && data.trackId ? data.trackId : null,
+    liked: data.state === "liked"
+  };
+}
+
+function renderLikeButton(liked) {
+  const button = document.getElementById("track-like");
+  if (!button) return;
+  button.setAttribute("aria-pressed", liked ? "true" : "false");
+  button.classList.toggle("is-on", liked);
+}
+
+function refreshLikeState() {
+  const reaction = readTrackReaction();
+  renderLikeButton(!!(reaction && reaction.liked));
+}
+
+// Ставит (like = true) или снимает (like = false) лайк текущего трека. Возвращает { ok, text } для тоста или чата.
+async function setTrackLike(like) {
+  if (!bridge.available() || !bridge.has("setMusicLike")) return { ok: false, text: "Команду можно выполнить только на магнитоле." };
+  const before = readTrackReaction();
+  if (!before) return { ok: false, text: "Яндекс Музыка не отвечает. Включите трек и попробуйте снова." };
+  if (!before.trackId) return { ok: false, text: "Сейчас не играет трек Яндекс Музыки." };
+  if (before.liked === like) return { ok: true, text: like ? "Трек уже в лайках." : "Лайка на этом треке нет." };
+  const sent = bridge.call("setMusicLike", TOKEN, before.trackId, like) === true;
+  if (!sent) return { ok: false, text: "Лайк не отправлен. Попробуйте ещё раз." };
+  // Пауза перед повторным чтением: Яндекс Музыка обновляет реакцию не мгновенно.
+  await new Promise(resolve => setTimeout(resolve, 800));
+  const after = readTrackReaction();
+  if (after) renderLikeButton(after.liked);
+  if (after && after.liked === like) return { ok: true, text: like ? "Лайк поставлен." : "Лайк снят." };
+  return { ok: false, text: "Команда отправлена, но Яндекс Музыка пока не подтвердила изменение." };
+}
+window.setTrackLike = setTrackLike;
+
+// Кнопка лайка стоит справа от кнопки «следующий», перед скрытой кнопкой плейлиста. На главном экране её прячет CSS.
+function bindLikeButton() {
+  const controls = document.querySelector(".player-controls");
+  if (!controls || document.getElementById("track-like")) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.id = "track-like";
+  button.className = "track-like";
+  button.setAttribute("aria-label", "Лайк трека");
+  button.setAttribute("aria-pressed", "false");
+  button.innerHTML = LIKE_ICON_SVG;
+  button.addEventListener("click", async () => {
+    const like = button.getAttribute("aria-pressed") !== "true";
+    button.disabled = true;
+    const result = await setTrackLike(like);
+    button.disabled = false;
+    if (!result.ok) showToast(result.text);
+  });
+  controls.insertBefore(button, document.getElementById("player-queue"));
+}
+bindLikeButton();
