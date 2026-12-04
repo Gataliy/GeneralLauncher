@@ -213,6 +213,7 @@
   .assistant-mic { border: 1px solid var(--line); background: var(--surface-soft); color: var(--text); }
   .assistant-mic.listening { border-color: transparent; background: var(--accent); color: #0b1620; animation: assistant-mic-pulse 1.2s ease-in-out infinite; }
   .assistant-send svg, .assistant-mic svg { width: 24px; height: 24px; }
+  .assistant-mic[hidden] { display: none; }
   @keyframes assistant-mic-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(111, 195, 250, .55); } 50% { box-shadow: 0 0 0 10px rgba(111, 195, 250, 0); } }
   .assistant-time { margin: -4px 6px 0; font-size: 12px; color: var(--muted); }
   .assistant-time.user { align-self: flex-end; }
@@ -251,6 +252,7 @@
   .assistant-settings .assistant-switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
   .assistant-settings .assistant-switch span { font-size: 16px; }
   .assistant-settings .assistant-hint { margin: 0 0 6px; font-size: 14px; color: var(--muted); }
+  .assistant-settings .assistant-mic-status:empty { display: none; }
   .assistant-entry.fresh { animation: assistant-entry-in .22s ease-out both; }
   @keyframes assistant-entry-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .assistant-entry.fresh { animation: none; } }
@@ -289,6 +291,16 @@
     const off = new Set(providersOff());
     if (on) off.delete(name); else off.add(name);
     writeStored(PROVIDERS_OFF_KEY, JSON.stringify([...off]));
+  }
+
+  // Голосовой ввод: кнопка микрофона в чате. По умолчанию включён; выключенный убирает кнопку, текст остаётся с клавиатуры.
+  const MIC_KEY = "generic_launcher_assistant_mic_v1";
+  function micOn() { return readStored(MIC_KEY, "on") !== "off"; }
+  function micAvailable() { return typeof (window.SpeechRecognition || window.webkitSpeechRecognition) === "function"; }
+  function setMicOn(on) {
+    writeStored(MIC_KEY, on ? "on" : "off");
+    const mic = document.querySelector("#assistant-sheet .assistant-mic");
+    if (mic) mic.hidden = !on;
   }
 
   // Запись о пользователе: одна строка, без лишних пробелов, не длиннее MEMORY_FACT_MAX; без повторов и не больше MEMORY_MAX.
@@ -336,6 +348,11 @@
     '<label class="assistant-switch"><input type="checkbox" class="assistant-use-giga"><i></i><span>GigaChat</span></label>' +
     '<label class="assistant-switch"><input type="checkbox" class="assistant-use-backup"><i></i><span>Резервный провайдер</span></label>' +
     '<label class="assistant-switch"><input type="checkbox" class="assistant-use-yandex"><i></i><span>Yandex</span></label>' +
+    '</div>' +
+    '<div class="assistant-block"><h4 class="assistant-block-title">Голосовой ввод</h4>' +
+    '<label class="assistant-switch"><input type="checkbox" class="assistant-mic-on"><i></i><span>Кнопка микрофона в чате</span></label>' +
+    '<p class="assistant-hint">Текст из микрофона попадает в поле ввода, отправляете его вы кнопкой «Отправить». Если в чате пишет «Нет разрешения на микрофон», разрешите лаунчеру доступ к микрофону в настройках магнитолы.</p>' +
+    '<p class="assistant-hint assistant-mic-status"></p>' +
     '</div>' +
     '<div class="assistant-block"><h4 class="assistant-block-title">Groq</h4>' +
     '<label>Ключ Groq (gsk_…)<input type="text" class="assistant-key assistant-secret" autocomplete="off"></label>' +
@@ -402,6 +419,7 @@
     // Закрытие по подложке, как у плейлиста.
     sheet.addEventListener("click", event => { if (event.target === sheet) { stopListening(); sheet.hidden = true; } });
     sheet.querySelector(".assistant-mic").addEventListener("click", toggleMic);
+    sheet.querySelector(".assistant-mic").hidden = !micOn();
     sheet.querySelector(".assistant-form").addEventListener("submit", event => {
       event.preventDefault();
       const input = sheet.querySelector(".assistant-input");
@@ -431,6 +449,7 @@
     container.querySelector(".assistant-save").addEventListener("click", saveSettings);
     // Переключатели действуют сразу, без «Сохранить». onchange, а не addEventListener: окно настроек перерисовывается.
     container.onchange = (event) => {
+      if (event.target.classList.contains("assistant-mic-on")) { setMicOn(event.target.checked); return; }
       const switches = { "assistant-use-groq": "groq", "assistant-use-giga": "gigachat", "assistant-use-backup": "backup", "assistant-use-yandex": "yandex" };
       const cls = Object.keys(switches).find(name => event.target.classList.contains(name));
       if (!cls) return;
@@ -477,6 +496,8 @@
     settingsRoot.querySelector(".assistant-use-giga").checked = !providerOff("gigachat");
     settingsRoot.querySelector(".assistant-use-backup").checked = !providerOff("backup");
     settingsRoot.querySelector(".assistant-use-yandex").checked = !providerOff("yandex");
+    settingsRoot.querySelector(".assistant-mic-on").checked = micOn();
+    settingsRoot.querySelector(".assistant-mic-status").textContent = micAvailable() ? "" : "На этой магнитоле распознавание речи недоступно: кнопка микрофона не заработает.";
     settingsRoot.querySelector(".assistant-memory").value = readMemory().join("\n");
     setSettingsNote(readStored(KEY_KEY, "") ? "" : "Ключ Groq ещё не задан. Укажите его во вкладке «Ассистент» в Настройках.");
   }
