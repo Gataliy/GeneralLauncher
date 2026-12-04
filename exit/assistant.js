@@ -242,6 +242,15 @@
   .assistant-notice-title.with-icon { display: flex; align-items: center; gap: 8px; }
   .assistant-notice-icon { flex: none; width: 26px; height: 26px; color: var(--accent); }
   .assistant-notice-icon svg { width: 100%; height: 100%; display: block; }
+  .assistant-settings label.assistant-switch { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 12px; cursor: pointer; }
+  .assistant-settings .assistant-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+  .assistant-settings .assistant-switch i { position: relative; flex: none; width: 46px; height: 26px; border-radius: 13px; background: var(--line); transition: background .2s ease; }
+  .assistant-settings .assistant-switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s ease; }
+  .assistant-settings .assistant-switch input:checked + i { background: var(--accent); }
+  .assistant-settings .assistant-switch input:checked + i::after { transform: translateX(20px); }
+  .assistant-settings .assistant-switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .assistant-settings .assistant-switch span { font-size: 16px; }
+  .assistant-settings .assistant-hint { margin: 0 0 6px; font-size: 14px; color: var(--muted); }
   .assistant-entry.fresh { animation: assistant-entry-in .22s ease-out both; }
   @keyframes assistant-entry-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .assistant-entry.fresh { animation: none; } }
@@ -268,6 +277,18 @@
   }
   function writeStored(key, value) {
     try { localStorage.setItem(key, value); } catch (error) { console.warn("[Generic Launcher] assistant: настройка не сохранилась", error); }
+  }
+
+  // Переключатели провайдеров: список выключенных имён. Ключи и адреса при этом остаются на месте.
+  const PROVIDERS_OFF_KEY = "generic_launcher_assistant_providers_off_v1";
+  function providersOff() {
+    try { const list = JSON.parse(readStored(PROVIDERS_OFF_KEY, "[]")); return Array.isArray(list) ? list : []; } catch (error) { return []; }
+  }
+  function providerOff(name) { return providersOff().includes(name); }
+  function setProviderOn(name, on) {
+    const off = new Set(providersOff());
+    if (on) off.delete(name); else off.add(name);
+    writeStored(PROVIDERS_OFF_KEY, JSON.stringify([...off]));
   }
 
   // Запись о пользователе: одна строка, без лишних пробелов, не длиннее MEMORY_FACT_MAX; без повторов и не больше MEMORY_MAX.
@@ -309,6 +330,13 @@
   // Поля подключения живут во вкладке «Ассистент» окна «Настройки» (settings.js), а не в окне чата.
   const SETTINGS_FORM = (
     '<div class="assistant-settings">' +
+    '<div class="assistant-block"><h4 class="assistant-block-title">Кто отвечает на разговор и команды</h4>' +
+    '<p class="assistant-hint">Выключенный провайдер пропускается. Ключи и адреса при этом не удаляются.</p>' +
+    '<label class="assistant-switch"><input type="checkbox" class="assistant-use-groq"><i></i><span>Groq</span></label>' +
+    '<label class="assistant-switch"><input type="checkbox" class="assistant-use-giga"><i></i><span>GigaChat</span></label>' +
+    '<label class="assistant-switch"><input type="checkbox" class="assistant-use-backup"><i></i><span>Резервный провайдер</span></label>' +
+    '<label class="assistant-switch"><input type="checkbox" class="assistant-use-yandex"><i></i><span>Yandex</span></label>' +
+    '</div>' +
     '<div class="assistant-block"><h4 class="assistant-block-title">Groq</h4>' +
     '<label>Ключ Groq (gsk_…)<input type="text" class="assistant-key assistant-secret" autocomplete="off"></label>' +
     '<label>Основная модель<input type="text" class="assistant-model" autocomplete="off" placeholder="' + DEFAULT_MODEL + '"></label>' +
@@ -401,6 +429,14 @@
     settingsRoot = container;
     container.innerHTML = SETTINGS_FORM;
     container.querySelector(".assistant-save").addEventListener("click", saveSettings);
+    // Переключатели действуют сразу, без «Сохранить». onchange, а не addEventListener: окно настроек перерисовывается.
+    container.onchange = (event) => {
+      const switches = { "assistant-use-groq": "groq", "assistant-use-giga": "gigachat", "assistant-use-backup": "backup", "assistant-use-yandex": "yandex" };
+      const cls = Object.keys(switches).find(name => event.target.classList.contains(name));
+      if (!cls) return;
+      setProviderOn(switches[cls], event.target.checked);
+      setSettingsNote(providerOrder().length ? "Сохранено" : "Ни один провайдер не включён и не настроен: ассистент не будет отвечать.");
+    };
     fillSettings();
   };
 
@@ -437,6 +473,10 @@
     settingsRoot.querySelector(".assistant-yandex-url").value = readStored(YANDEX_URL_KEY, "");
     settingsRoot.querySelector(".assistant-yandex-secret").value = readStored(YANDEX_SECRET_KEY, "");
     settingsRoot.querySelector(".assistant-search-mode").value = readStored(SEARCH_KEY, "off");
+    settingsRoot.querySelector(".assistant-use-groq").checked = !providerOff("groq");
+    settingsRoot.querySelector(".assistant-use-giga").checked = !providerOff("gigachat");
+    settingsRoot.querySelector(".assistant-use-backup").checked = !providerOff("backup");
+    settingsRoot.querySelector(".assistant-use-yandex").checked = !providerOff("yandex");
     settingsRoot.querySelector(".assistant-memory").value = readMemory().join("\n");
     setSettingsNote(readStored(KEY_KEY, "") ? "" : "Ключ Groq ещё не задан. Укажите его во вкладке «Ассистент» в Настройках.");
   }
@@ -1055,6 +1095,7 @@
 
   // Провайдер доступен, если у него есть ключ (и для резерва — настроенный адрес и модель).
   function hasProvider(name) {
+    if (providerOff(name)) return false;   // выключен переключателем в настройках
     if (name === "groq") return !!readStored(KEY_KEY, "").trim();
     if (name === "gigachat") return !!gigaKey();
     if (name === "yandex") return yandexReady();
