@@ -90,6 +90,8 @@
   // устройства имеет приоритет над базой камер.
   window.navWarning = { hud: null, cam: null };
   window.renderNavWarning = function renderNavWarning() {
+    // Ассистент следит за камерами и радаром по этому событию: здесь состояние уже обновлено.
+    window.dispatchEvent(new Event("nav-warning"));
     const box = document.getElementById("tg-cam");
     if (!box) return;
     const hud = window.navWarning.hud;

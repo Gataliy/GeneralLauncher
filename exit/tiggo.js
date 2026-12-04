@@ -298,6 +298,16 @@ function applyNavHud(raw) {
   if (sender !== "NAVI") return;
   // Route running flag: the home editor's "При навигации" rule reads it.
   window.navRouteOn = Boolean(data.naviOn);
+  // Маршрут для ассистента (только чтение): следующий манёвр, остаток, улица, ограничение. Без маршрута — null.
+  window.navRoute = data.naviOn ? {
+    turnType: Number(data.turnType),
+    turnDist: Number.isFinite(Number(data.turnDist)) ? Number(data.turnDist) : null,
+    remainDist: Number.isFinite(Number(data.remainDist)) ? Number(data.remainDist) : null,
+    nextRoad: String(data.nextRoad || ""),
+    speedLimit: Number(data.speedLimit) > 0 ? Math.round(Number(data.speedLimit)) : null,
+    at: Date.now()
+  } : null;
+  window.dispatchEvent(new Event("nav-route"));
   const turn = document.getElementById("tg-turn-icon");
   const dist = document.getElementById("tg-turn-dist");
   const road = document.getElementById("tg-next-road");
