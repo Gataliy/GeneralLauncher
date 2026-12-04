@@ -1592,11 +1592,18 @@
     badge.classList.toggle("on", unread > 0);
   }
 
-  // Плашка рядом со значком: только в режиме обложки и ненадолго.
-  function showPill(text, detail) {
+  // Плашка рядом со значком: только в режиме обложки и ненадолго. Ограничение скорости показываем знаком справа, а не текстом.
+  function showPill(text, detail, limit) {
     const cover = document.getElementById("assistant-cover");
     if (!cover || !document.body.classList.contains("player-expanded")) return;
-    cover.querySelector(".assistant-pill small").textContent = detail ? text + ": " + detail : text;
+    const pill = cover.querySelector(".assistant-pill");
+    const sign = pill.querySelector(".assistant-pill-sign");
+    const value = Math.round(Number(limit));
+    const signed = Number.isFinite(value) && value > 0;
+    pill.classList.toggle("with-sign", signed);
+    sign.hidden = !signed;
+    if (signed) sign.querySelector("strong").textContent = String(value);
+    pill.querySelector("small").textContent = detail ? text + ": " + detail : text;
     cover.classList.add("has-pill");
     clearTimeout(pillTimer);
     pillTimer = setTimeout(() => cover.classList.remove("has-pill"), NOTICE_PILL_MS);
@@ -1637,13 +1644,15 @@
   }
 
   // Одно уведомление: карточка в чате, а если чат закрыт — счётчик на значке и плашка.
-  function notify(source, text, detail) {
+  // sign = { limit, rest }: в плашке лимит выводится знаком, а rest — дистанция текстом; в чате остаётся detail.
+  function notify(source, text, detail, sign) {
     ensureSheet();
     addNotice(source, text, detail || "");
     if (!sheet.hidden) return;   // чат открыт: водитель уже видит
     unread += 1;
     updateBadge();
-    showPill(text, detail || "");
+    if (sign) showPill(text, sign.rest || "", sign.limit);
+    else showPill(text, detail || "", null);
   }
 
   function carIsOpen(value) {
@@ -1764,7 +1773,7 @@
       if (hud.limit) parts.push("ограничение " + hud.limit + " км/ч");
       const dist = navDistText(hud.dist);
       if (dist) parts.push(dist);
-      notify("Навигация", "Радар впереди", parts.join(" · "));
+      notify("Навигация", "Радар впереди", parts.join(" · "), { limit: hud.limit, rest: dist });
     }
     noticeRadarOn = !!hud;
     const found = warning.cam;
@@ -1781,7 +1790,7 @@
     if (found.cam[3]) parts.push("ограничение " + found.cam[3] + " км/ч");
     const dist = navDistText(found.dist);
     if (dist) parts.push(dist);
-    notify("Навигация", label, parts.join(" · "));
+    notify("Навигация", label, parts.join(" · "), { limit: found.cam[3], rest: dist });
   }
 
   // Поворот: сообщаем, когда до манёвра осталось NOTICE_TURN_M метров. Один манёвр — одно уведомление.
@@ -1805,7 +1814,7 @@
       camNoticed("nav");
       const parts = ["через " + navDistText(route.turnDist)];
       if (route.speedLimit) parts.push("ограничение " + route.speedLimit + " км/ч");
-      notify("Навигация", "Камера впереди", parts.join(" · "));
+      notify("Навигация", "Камера впереди", parts.join(" · "), { limit: route.speedLimit, rest: "через " + navDistText(route.turnDist) });
       return;
     }
     const turn = NAV_TURN_NAMES[route.turnType];
@@ -1978,7 +1987,7 @@
     cover.id = "assistant-cover";
     const pill = document.createElement("div");
     pill.className = "assistant-pill";
-    pill.innerHTML = "<b>Ассистент</b><small></small>";
+    pill.innerHTML = "<b>Ассистент</b><small></small><span class=\"assistant-pill-sign\" hidden><strong></strong></span>";
     pill.addEventListener("click", () => window.openAssistantChat());
     const button = document.createElement("button");
     button.type = "button";
