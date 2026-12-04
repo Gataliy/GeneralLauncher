@@ -243,7 +243,7 @@
   .assistant-notice-title.with-icon { display: flex; align-items: center; gap: 8px; }
   .assistant-notice-icon { flex: none; width: 26px; height: 26px; color: var(--accent); }
   .assistant-notice-icon svg { width: 100%; height: 100%; display: block; }
-  .assistant-settings label.assistant-switch { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 12px; cursor: pointer; }
+  .assistant-settings label.assistant-switch { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: space-between; text-align: left; gap: 16px; cursor: pointer; }
   .assistant-settings .assistant-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
   .assistant-settings .assistant-switch i { position: relative; flex: none; width: 46px; height: 26px; border-radius: 13px; background: var(--line); transition: background .2s ease; }
   .assistant-settings .assistant-switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s ease; }
@@ -251,15 +251,26 @@
   .assistant-settings .assistant-switch input:checked + i::after { transform: translateX(20px); }
   .assistant-settings .assistant-switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
   .assistant-settings .assistant-switch span { font-size: 16px; }
-  .assistant-settings .assistant-hint { margin: 0 0 6px; font-size: 14px; color: var(--muted); }
+  .assistant-settings .assistant-hint { margin: 2px 0 6px; padding: 0; border-radius: 0; background: none; font-size: 14px; line-height: 1.5; color: var(--muted); }
   .assistant-settings .assistant-mic-status:empty { display: none; }
-  /* Блоки со строками (провайдеры, голосовой ввод): подпись слева, переключатель справа, подсказка обычным текстом. */
-  .assistant-settings .assistant-rows .assistant-hint { margin: 2px 0 4px; padding: 0; border-radius: 0; background: none; }
-  .assistant-settings .assistant-rows .assistant-switch { margin: 0; padding: 14px 0; justify-content: space-between; gap: 16px; }
-  .assistant-settings .assistant-rows .assistant-switch + .assistant-switch { border-top: 1px solid var(--line); }
-  .assistant-settings .assistant-rows .assistant-switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .assistant-settings .assistant-rows .assistant-switch-name { font-size: 16px; font-weight: 600; color: var(--text); }
-  .assistant-settings .assistant-rows .assistant-switch small { font-size: 13px; color: var(--muted); }
+  /* Вкладка «Ассистент»: все блоки в одном виде. Строка: подпись и пояснение, затем поле ниже или переключатель справа. */
+  .assistant-settings .assistant-row { margin: 0; padding: 14px 0; }
+  .assistant-settings .assistant-row + .assistant-row { border-top: 1px solid var(--line); }
+  .assistant-settings .assistant-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .assistant-settings .assistant-row-name { font-size: 16px; font-weight: 600; color: var(--text); }
+  .assistant-settings .assistant-row small { font-size: 13px; line-height: 1.4; color: var(--muted); }
+  .assistant-settings .assistant-field { display: flex; flex-direction: column; gap: 10px; }
+  .assistant-settings .assistant-field input, .assistant-settings .assistant-field select, .assistant-settings .assistant-field textarea { width: 100%; box-sizing: border-box; }
+  .assistant-settings .assistant-field textarea { min-height: 96px; }
+  .assistant-settings .assistant-save { display: block; margin: 18px 0 6px auto; }
+  .assistant-settings details.assistant-fold { padding: 0 14px; }
+  .assistant-settings details.assistant-fold[open] { padding-bottom: 10px; }
+  .assistant-settings details.assistant-fold > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+  .assistant-settings details.assistant-fold > summary::-webkit-details-marker { display: none; }
+  .assistant-settings details.assistant-fold > summary .assistant-block-title { margin: 12px 0; }
+  .assistant-settings .assistant-fold-state { margin-left: auto; font-size: 13px; color: var(--muted); }
+  .assistant-settings details.assistant-fold > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .2s ease; }
+  .assistant-settings details.assistant-fold[open] > summary::after { transform: rotate(-135deg); }
   .assistant-entry.fresh { animation: assistant-entry-in .22s ease-out both; }
   @keyframes assistant-entry-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .assistant-entry.fresh { animation: none; } }
@@ -347,41 +358,43 @@
   }
 
   // Поля подключения живут во вкладке «Ассистент» окна «Настройки» (settings.js), а не в окне чата.
+  // Строки настроек: подпись и пояснение сверху, поле ниже или переключатель справа. Один вид для всей вкладки.
+  const SWITCH_ROW = (cls, name, detail) => '<label class="assistant-row assistant-switch"><span class="assistant-row-text"><span class="assistant-row-name">' + name + '</span><small>' + detail + '</small></span><input type="checkbox" class="' + cls + '"><i></i></label>';
+  const FIELD_ROW = (name, detail, control) => '<label class="assistant-row assistant-field"><span class="assistant-row-text"><span class="assistant-row-name">' + name + '</span>' + (detail ? '<small>' + detail + '</small>' : '') + '</span>' + control + '</label>';
+  const TEXT_FIELD = (cls, attrs) => '<input type="text" class="' + cls + '" autocomplete="off"' + (attrs || '') + '>';
+  const SECRET_FIELD = cls => '<input type="text" class="' + cls + ' assistant-secret" autocomplete="off">';
+  // Редкие блоки свёрнуты: заголовок показывает, задано ли что-то (состояние заполняет fillSettings).
+  const FOLD_BLOCK = (title, stateKey, body) => '<details class="assistant-block assistant-fold"><summary><span class="assistant-block-title">' + title + '</span><span class="assistant-fold-state" data-fold="' + stateKey + '"></span></summary>' + body + '</details>';
   const SETTINGS_FORM = (
     '<div class="assistant-settings">' +
-    '<div class="assistant-block assistant-rows"><h4 class="assistant-block-title">Кто отвечает на разговор и команды</h4>' +
+    '<div class="assistant-block"><h4 class="assistant-block-title">Кто отвечает на разговор и команды</h4>' +
     '<p class="assistant-hint">Отвечают по очереди сверху вниз. Выключенный провайдер пропускается, ключи и адреса при этом не удаляются.</p>' +
-    '<label class="assistant-switch"><span class="assistant-switch-text"><span class="assistant-switch-name">Groq</span><small>Отвечает первым</small></span><input type="checkbox" class="assistant-use-groq"><i></i></label>' +
-    '<label class="assistant-switch"><span class="assistant-switch-text"><span class="assistant-switch-name">GigaChat</span><small>Если Groq не ответил</small></span><input type="checkbox" class="assistant-use-giga"><i></i></label>' +
-    '<label class="assistant-switch"><span class="assistant-switch-text"><span class="assistant-switch-name">Резервный провайдер</span><small>Если не ответили Groq и GigaChat</small></span><input type="checkbox" class="assistant-use-backup"><i></i></label>' +
-    '<label class="assistant-switch"><span class="assistant-switch-text"><span class="assistant-switch-name">Yandex</span><small>Последним, через облачную функцию</small></span><input type="checkbox" class="assistant-use-yandex"><i></i></label>' +
+    SWITCH_ROW("assistant-use-groq", "Groq", "Отвечает первым") +
+    SWITCH_ROW("assistant-use-giga", "GigaChat", "Если Groq не ответил") +
+    SWITCH_ROW("assistant-use-backup", "Резервный провайдер", "Если не ответили Groq и GigaChat") +
+    SWITCH_ROW("assistant-use-yandex", "Yandex", "Последним, через облачную функцию") +
     '</div>' +
-    '<div class="assistant-block assistant-rows"><h4 class="assistant-block-title">Голосовой ввод</h4>' +
-    '<label class="assistant-switch"><span class="assistant-switch-text"><span class="assistant-switch-name">Кнопка микрофона в чате</span><small>Текст из микрофона попадает в поле ввода</small></span><input type="checkbox" class="assistant-mic-on"><i></i></label>' +
+    '<div class="assistant-block"><h4 class="assistant-block-title">Голосовой ввод</h4>' +
+    SWITCH_ROW("assistant-mic-on", "Кнопка микрофона в чате", "Текст из микрофона попадает в поле ввода") +
     '<p class="assistant-hint">Отправляете его кнопкой «Отправить». Если в чате пишет «Нет разрешения на микрофон», разрешите лаунчеру доступ к микрофону в настройках магнитолы.</p>' +
     '<p class="assistant-hint assistant-mic-status"></p>' +
     '</div>' +
-    '<div class="assistant-block"><h4 class="assistant-block-title">Groq</h4>' +
-    '<label>Ключ Groq (gsk_…)<input type="text" class="assistant-key assistant-secret" autocomplete="off"></label>' +
-    '<label>Основная модель<input type="text" class="assistant-model" autocomplete="off" placeholder="' + DEFAULT_MODEL + '"></label>' +
-    '<label>Запасная модель<input type="text" class="assistant-fallback" autocomplete="off" placeholder="' + DEFAULT_FALLBACK_MODEL + '"></label>' +
-    '</div>' +
-    '<div class="assistant-block"><h4 class="assistant-block-title">Резервный провайдер</h4>' +
-    '<label>Резервный провайдер: адрес (https://…/chat/completions)<input type="text" class="assistant-backup-url" autocomplete="off"></label>' +
-    '<label>Резервный провайдер: ключ<input type="text" class="assistant-backup-key assistant-secret" autocomplete="off"></label>' +
-    '<label>Резервный провайдер: модель<input type="text" class="assistant-backup-model" autocomplete="off"></label>' +
-    '</div>' +
-    '<div class="assistant-block"><h4 class="assistant-block-title">GigaChat</h4>' +
-    '<label>GigaChat: ключ авторизации (запасной, если Groq не ответил)<input type="text" class="assistant-giga-key assistant-secret" autocomplete="off"></label>' +
-    '</div>' +
-    '<div class="assistant-block"><h4 class="assistant-block-title">Yandex Cloud (через функцию)</h4>' +
-    '<label>Адрес функции-посредника (https://…)<input type="text" class="assistant-yandex-url" autocomplete="off"></label>' +
-    '<label>Секрет функции (SECRET)<input type="text" class="assistant-yandex-secret assistant-secret" autocomplete="off"></label>' +
-    '</div>' +
-    '<div class="assistant-block"><h4 class="assistant-block-title">Поиск и память</h4>' +
-    '<label>Поиск в интернете<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option><option value="groq">Groq (встроенный поиск, ключ Groq)</option><option value="yandex">Yandex Search API (через функцию)</option></select></label>' +
-    '<label>Что ассистент помнит о вас (по одной записи в строке)<textarea class="assistant-memory" rows="4"></textarea></label>' +
-    '</div>' +
+    FOLD_BLOCK("Groq", "groq",
+      FIELD_ROW("Ключ", "Начинается с gsk_", SECRET_FIELD("assistant-key")) +
+      FIELD_ROW("Основная модель", "По умолчанию " + DEFAULT_MODEL, TEXT_FIELD("assistant-model", ' placeholder="' + DEFAULT_MODEL + '"')) +
+      FIELD_ROW("Запасная модель", "По умолчанию " + DEFAULT_FALLBACK_MODEL, TEXT_FIELD("assistant-fallback", ' placeholder="' + DEFAULT_FALLBACK_MODEL + '"'))) +
+    FOLD_BLOCK("Резервный провайдер", "backup",
+      FIELD_ROW("Адрес", "https://…/chat/completions, только https", TEXT_FIELD("assistant-backup-url")) +
+      FIELD_ROW("Ключ", "Уходит только на этот адрес", SECRET_FIELD("assistant-backup-key")) +
+      FIELD_ROW("Модель", "По умолчанию " + DEFAULT_BACKUP_MODEL, TEXT_FIELD("assistant-backup-model"))) +
+    FOLD_BLOCK("GigaChat", "giga",
+      FIELD_ROW("Ключ авторизации", "Запасной, если Groq не ответил. Уходит только на адреса Сбера", SECRET_FIELD("assistant-giga-key"))) +
+    FOLD_BLOCK("Yandex Cloud (через функцию)", "yandex",
+      FIELD_ROW("Адрес функции", "https://…, только https", TEXT_FIELD("assistant-yandex-url")) +
+      FIELD_ROW("Секрет функции", "Уходит только на адрес функции", SECRET_FIELD("assistant-yandex-secret"))) +
+    FOLD_BLOCK("Поиск и память", "search",
+      FIELD_ROW("Поиск в интернете", "Для вопросов о новостях, ценах и фактах", '<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option><option value="groq">Groq (встроенный поиск, ключ Groq)</option><option value="yandex">Yandex Search API (через функцию)</option></select>') +
+      FIELD_ROW("Что ассистент помнит", "По одной записи в строке", '<textarea class="assistant-memory" rows="4"></textarea>')) +
     '<button type="button" class="assistant-save">Сохранить</button><p class="assistant-settings-note"></p></div>'
   );
 
@@ -479,6 +492,7 @@
       const searchMode = settingsRoot.querySelector(".assistant-search-mode").value;
       writeStored(SEARCH_KEY, searchMode === "gemini" || searchMode === "groq" || searchMode === "yandex" ? searchMode : "off");
       setMemory(settingsRoot.querySelector(".assistant-memory").value.split("\n"));
+      updateFoldStates();
       const gigaTalks = !!gigaKey() || yandexReady();   // GigaChat или Yandex отвечают, если Groq не ответил
       if (!readStored(KEY_KEY, "") && !readBackup() && !gigaTalks) setSettingsNote("Ключ удалён: ассистент не будет отвечать, пока ключ не задан.");
       else if (readStored(BACKUP_KEY_KEY, "") && !readBackup()) setSettingsNote("Сохранено. Резервный провайдер не включён: адрес должен начинаться с https://.");
@@ -486,6 +500,17 @@
       else if (readStored(SEARCH_KEY, "off") === "groq" && !searchOn()) setSettingsNote("Поиск через Groq нужен ключ Groq.");
       else if (readStored(SEARCH_KEY, "off") === "yandex" && !searchOn()) setSettingsNote("Поиск через Yandex: укажите адрес и секрет функции.");
       else setSettingsNote("Сохранено");
+  }
+
+  // Статусы свёрнутых блоков: «Задан» или «Не задан» по сохранённым значениям.
+  function updateFoldStates() {
+    if (!settingsRoot) return;
+    const foldState = (key, text) => { const el = settingsRoot.querySelector('[data-fold="' + key + '"]'); if (el) el.textContent = text; };
+    foldState("groq", readStored(KEY_KEY, "") ? "Задан" : "Не задан");
+    foldState("backup", readStored(BACKUP_KEY_KEY, "") ? "Задан" : "Не задан");
+    foldState("giga", gigaKey() ? "Задан" : "Не задан");
+    foldState("yandex", yandexReady() ? "Задан" : "Не задан");
+    foldState("search", readStored(SEARCH_KEY, "off") === "off" ? "Выключен" : "Включён");
   }
 
   function fillSettings() {
@@ -506,6 +531,7 @@
     settingsRoot.querySelector(".assistant-mic-on").checked = micOn();
     settingsRoot.querySelector(".assistant-mic-status").textContent = micAvailable() ? "" : "На этой магнитоле распознавание речи недоступно: кнопка микрофона не заработает.";
     settingsRoot.querySelector(".assistant-memory").value = readMemory().join("\n");
+    updateFoldStates();
     setSettingsNote(readStored(KEY_KEY, "") ? "" : "Ключ Groq ещё не задан. Укажите его во вкладке «Ассистент» в Настройках.");
   }
 
