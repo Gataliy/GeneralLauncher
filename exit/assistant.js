@@ -1595,7 +1595,11 @@
     badge.classList.toggle("on", unread > 0);
   }
 
-  // Плашка рядом со значком: только в режиме обложки и ненадолго. Ограничение скорости показываем знаком справа, а не текстом.
+  // Плашка рядом со значком: только в режиме обложки и ненадолго. Ограничение скорости — знаком, поворот — стрелкой.
+  // Если поворот и камера пришли, пока плашка на экране, показываем оба значка; текст остаётся от поворота.
+  let pillMain = null;     // { text, detail }: что написано в плашке
+  let pillArrow = null;    // { icon, detail }: стрелка или кольцо поворота
+  let pillSpeed = null;    // ограничение для знака, или null
   function showPill(text, detail, limit, icon) {
     const cover = document.getElementById("assistant-cover");
     if (!cover || !document.body.classList.contains("player-expanded")) return;
@@ -1603,15 +1607,27 @@
     const sign = pill.querySelector(".assistant-pill-sign");
     const turn = pill.querySelector(".assistant-pill-turn");
     const value = Math.round(Number(limit));
-    const signed = Number.isFinite(value) && value > 0;
-    const arrow = typeof icon === "string" && icon.length > 0;
-    pill.classList.toggle("with-sign", signed || arrow);
-    sign.hidden = !signed;
-    if (signed) sign.querySelector("strong").textContent = String(value);
-    turn.hidden = !arrow;
-    turn.innerHTML = arrow ? icon : "";   // SVG из turn-icons.js, не из текста навигатора
-    // С иконкой поворота название манёвра уже видно стрелкой, в плашке остаются расстояние и улица.
-    pill.querySelector("small").textContent = arrow && detail ? detail : (detail ? text + ": " + detail : text);
+    const newSpeed = Number.isFinite(value) && value > 0 ? value : null;
+    const newArrow = typeof icon === "string" && icon.length > 0 ? icon : null;
+    if (cover.classList.contains("has-pill") && (newSpeed || newArrow)) {
+      if (newArrow) { pillArrow = { icon: newArrow, detail }; pillMain = { text, detail }; }
+      else if (!pillArrow) pillMain = { text, detail };
+      if (newSpeed) pillSpeed = newSpeed;
+    } else {
+      pillArrow = newArrow ? { icon: newArrow, detail } : null;
+      pillSpeed = newSpeed;
+      pillMain = { text, detail };
+    }
+    pill.classList.toggle("with-sign", !!pillSpeed || !!pillArrow);
+    pill.classList.toggle("with-two", !!pillSpeed && !!pillArrow);
+    sign.hidden = !pillSpeed;
+    sign.classList.toggle("beside", !!pillSpeed && !!pillArrow);
+    if (pillSpeed) sign.querySelector("strong").textContent = String(pillSpeed);
+    turn.hidden = !pillArrow;
+    turn.innerHTML = pillArrow ? pillArrow.icon : "";   // SVG из turn-icons.js, не из текста навигатора
+    // С иконкой поворота название манёвра видно стрелкой: в плашке остаются расстояние и улица.
+    const main = pillMain;
+    pill.querySelector("small").textContent = pillArrow && main.detail ? main.detail : (main.detail ? main.text + ": " + main.detail : main.text);
     cover.classList.add("has-pill");
     clearTimeout(pillTimer);
     pillTimer = setTimeout(() => cover.classList.remove("has-pill"), NOTICE_PILL_MS);
