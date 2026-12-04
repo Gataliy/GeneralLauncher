@@ -224,15 +224,6 @@
   .assistant-entry.selected > .assistant-del { display: inline-flex; align-items: center; }
   .assistant-entry.from-user > .assistant-del { align-self: flex-end; }
   :root[data-theme="light"] .assistant-del { color: #b03a2e; }
-  .assistant-settings { font-size: 15px; color: var(--muted); }
-  .assistant-settings label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
-  .assistant-settings .assistant-block { margin: 14px 0; padding: 0 14px 10px; border: 1px solid var(--line); border-radius: 16px; }
-  .assistant-settings .assistant-block-title { margin: 12px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
-  .assistant-settings input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font-size: 15px; }
-  .assistant-settings textarea { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font: inherit; font-size: 15px; resize: vertical; }
-  .assistant-settings select { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font-size: 15px; }
-  .assistant-hint { margin: 12px 0; padding: 10px 12px; border-radius: 12px; background: var(--surface-soft); font-size: 13px; line-height: 1.5; color: var(--muted); }
-  .assistant-save { min-height: 44px; padding: 0 22px; border: 1px solid var(--accent); border-radius: 22px; background: transparent; color: var(--accent); font-weight: 600; cursor: pointer; }
   .assistant-note { margin: 0; min-height: 18px; color: var(--muted); font-size: 14px; }
   .assistant-notice-row { display: flex; align-items: flex-start; gap: 8px; max-width: 88%; align-self: flex-start; }
   .assistant-notice-av { width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--surface-soft); border: 1px solid var(--line); display: grid; place-items: center; }
@@ -243,34 +234,6 @@
   .assistant-notice-title.with-icon { display: flex; align-items: center; gap: 8px; }
   .assistant-notice-icon { flex: none; width: 26px; height: 26px; color: var(--accent); }
   .assistant-notice-icon svg { width: 100%; height: 100%; display: block; }
-  .assistant-settings label.assistant-switch { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: space-between; text-align: left; gap: 16px; cursor: pointer; }
-  .assistant-settings .assistant-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
-  .assistant-settings .assistant-switch i { position: relative; flex: none; width: 46px; height: 26px; border-radius: 13px; background: var(--line); transition: background .2s ease; }
-  .assistant-settings .assistant-switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s ease; }
-  .assistant-settings .assistant-switch input:checked + i { background: var(--accent); }
-  .assistant-settings .assistant-switch input:checked + i::after { transform: translateX(20px); }
-  .assistant-settings .assistant-switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .assistant-settings .assistant-switch span { font-size: 16px; }
-  .assistant-settings .assistant-hint { margin: 2px 0 6px; padding: 0; border-radius: 0; background: none; font-size: 14px; line-height: 1.5; color: var(--muted); }
-  .assistant-settings .assistant-mic-status:empty { display: none; }
-  /* Вкладка «Ассистент»: все блоки в одном виде. Строка: подпись и пояснение, затем поле ниже или переключатель справа. */
-  .assistant-settings .assistant-row { margin: 0; padding: 14px 0; }
-  .assistant-settings .assistant-row + .assistant-row { border-top: 1px solid var(--line); }
-  .assistant-settings .assistant-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .assistant-settings .assistant-row-name { font-size: 16px; font-weight: 600; color: var(--text); }
-  .assistant-settings .assistant-row small { font-size: 13px; line-height: 1.4; color: var(--muted); }
-  .assistant-settings .assistant-field { display: flex; flex-direction: column; gap: 10px; }
-  .assistant-settings .assistant-field input, .assistant-settings .assistant-field select, .assistant-settings .assistant-field textarea { width: 100%; box-sizing: border-box; }
-  .assistant-settings .assistant-field textarea { min-height: 96px; }
-  .assistant-settings .assistant-save { display: block; margin: 18px 0 6px auto; }
-  .assistant-settings details.assistant-fold { padding: 0 14px; }
-  .assistant-settings details.assistant-fold[open] { padding-bottom: 10px; }
-  .assistant-settings details.assistant-fold > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
-  .assistant-settings details.assistant-fold > summary::-webkit-details-marker { display: none; }
-  .assistant-settings details.assistant-fold > summary .assistant-block-title { margin: 12px 0; }
-  .assistant-settings .assistant-fold-state { margin-left: auto; font-size: 13px; color: var(--muted); }
-  .assistant-settings details.assistant-fold > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .2s ease; }
-  .assistant-settings details.assistant-fold[open] > summary::after { transform: rotate(-135deg); }
   .assistant-entry.fresh { animation: assistant-entry-in .22s ease-out both; }
   @keyframes assistant-entry-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .assistant-entry.fresh { animation: none; } }
@@ -359,25 +322,25 @@
 
   // Поля подключения живут во вкладке «Ассистент» окна «Настройки» (settings.js), а не в окне чата.
   // Строки настроек: подпись и пояснение сверху, поле ниже или переключатель справа. Один вид для всей вкладки.
-  const SWITCH_ROW = (cls, name, detail) => '<label class="assistant-row assistant-switch"><span class="assistant-row-text"><span class="assistant-row-name">' + name + '</span><small>' + detail + '</small></span><input type="checkbox" class="' + cls + '"><i></i></label>';
-  const FIELD_ROW = (name, detail, control) => '<label class="assistant-row assistant-field"><span class="assistant-row-text"><span class="assistant-row-name">' + name + '</span>' + (detail ? '<small>' + detail + '</small>' : '') + '</span>' + control + '</label>';
+  const SWITCH_ROW = (cls, name, detail) => '<label class="set-line set-switch"><span class="set-line-text"><span class="set-line-name">' + name + '</span><small>' + detail + '</small></span><input type="checkbox" class="' + cls + '"><i></i></label>';
+  const FIELD_ROW = (name, detail, control) => '<label class="set-line stack"><span class="set-line-text"><span class="set-line-name">' + name + '</span>' + (detail ? '<small>' + detail + '</small>' : '') + '</span>' + control + '</label>';
   const TEXT_FIELD = (cls, attrs) => '<input type="text" class="' + cls + '" autocomplete="off"' + (attrs || '') + '>';
   const SECRET_FIELD = cls => '<input type="text" class="' + cls + ' assistant-secret" autocomplete="off">';
   // Редкие блоки свёрнуты: заголовок показывает, задано ли что-то (состояние заполняет fillSettings).
-  const FOLD_BLOCK = (title, stateKey, body) => '<details class="assistant-block assistant-fold"><summary><span class="assistant-block-title">' + title + '</span><span class="assistant-fold-state" data-fold="' + stateKey + '"></span></summary>' + body + '</details>';
+  const FOLD_BLOCK = (title, stateKey, body) => '<details class="set-block set-fold"><summary><span class="set-block-title">' + title + '</span><span class="set-fold-state assistant-fold-state" data-fold="' + stateKey + '"></span></summary>' + body + '</details>';
   const SETTINGS_FORM = (
     '<div class="assistant-settings">' +
-    '<div class="assistant-block"><h4 class="assistant-block-title">Кто отвечает на разговор и команды</h4>' +
-    '<p class="assistant-hint">Отвечают по очереди сверху вниз. Выключенный провайдер пропускается, ключи и адреса при этом не удаляются.</p>' +
+    '<div class="set-block"><h4 class="set-block-title">Кто отвечает на разговор и команды</h4>' +
+    '<p class="set-block-note">Отвечают по очереди сверху вниз. Выключенный провайдер пропускается, ключи и адреса при этом не удаляются.</p>' +
     SWITCH_ROW("assistant-use-groq", "Groq", "Отвечает первым") +
     SWITCH_ROW("assistant-use-giga", "GigaChat", "Если Groq не ответил") +
     SWITCH_ROW("assistant-use-backup", "Резервный провайдер", "Если не ответили Groq и GigaChat") +
     SWITCH_ROW("assistant-use-yandex", "Yandex", "Последним, через облачную функцию") +
     '</div>' +
-    '<div class="assistant-block"><h4 class="assistant-block-title">Голосовой ввод</h4>' +
+    '<div class="set-block"><h4 class="set-block-title">Голосовой ввод</h4>' +
     SWITCH_ROW("assistant-mic-on", "Кнопка микрофона в чате", "Текст из микрофона попадает в поле ввода") +
-    '<p class="assistant-hint">Отправляете его кнопкой «Отправить». Если в чате пишет «Нет разрешения на микрофон», разрешите лаунчеру доступ к микрофону в настройках магнитолы.</p>' +
-    '<p class="assistant-hint assistant-mic-status"></p>' +
+    '<p class="set-block-note">Отправляете его кнопкой «Отправить». Если в чате пишет «Нет разрешения на микрофон», разрешите лаунчеру доступ к микрофону в настройках магнитолы.</p>' +
+    '<p class="set-block-note assistant-mic-status"></p>' +
     '</div>' +
     FOLD_BLOCK("Groq", "groq",
       FIELD_ROW("Ключ", "Начинается с gsk_", SECRET_FIELD("assistant-key")) +
@@ -395,7 +358,7 @@
     FOLD_BLOCK("Поиск и память", "search",
       FIELD_ROW("Поиск в интернете", "Для вопросов о новостях, ценах и фактах", '<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option><option value="groq">Groq (встроенный поиск, ключ Groq)</option><option value="yandex">Yandex Search API (через функцию)</option></select>') +
       FIELD_ROW("Что ассистент помнит", "По одной записи в строке", '<textarea class="assistant-memory" rows="4"></textarea>')) +
-    '<button type="button" class="assistant-save">Сохранить</button><p class="assistant-settings-note"></p></div>'
+    '<div class="set-row set-actions"><button type="button" class="primary assistant-save">Сохранить</button></div><p class="set-note assistant-settings-note"></p></div>'
   );
 
   // В режиме обложки чат не закрывает плеер: окно помещается над его верхним краем. На главном экране размеры не трогаем.

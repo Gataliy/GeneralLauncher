@@ -618,7 +618,7 @@ body.hw-edit .hw-card { outline: 2px dashed #ffd84a; outline-offset: 4px; cursor
 /* Calendar and visualizer cells: the strips are hidden in edit mode, the cell shows its name instead. */
 .hw-slot { display: block; position: relative; min-width: 0; min-height: 0; }
 /* Settings tab "Главный экран": schematic of the home screen and the controls of the selected card. */
-.scr-map { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 18px; background: var(--surface-soft); border: 1px solid var(--line); }
+.scr-map { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 14px; }
 .scr-row-wrap { display: flex; flex-direction: column; gap: 4px; }
 .scr-row-name { font-size: 12px; color: var(--muted); }
 .scr-row { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 6px; }
@@ -626,8 +626,6 @@ body.hw-edit .hw-card { outline: 2px dashed #ffd84a; outline-offset: 4px; cursor
 .scr-item.sel { border: 2px solid var(--accent); }
 .scr-item.off { opacity: .5; border-style: dashed; }
 .scr-item.fixed { color: var(--muted); display: flex; align-items: center; }
-.scr-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.scr-line > span:first-child { font-weight: 600; min-width: 170px; }
 .scr-seg, .scr-step { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .scr-seg button, .scr-step button, .scr-line > button { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 .scr-seg button.on, .scr-line > button.on { background: var(--accent-soft, rgba(111, 195, 250, .14)); border-color: var(--accent); font-weight: 600; }
@@ -679,14 +677,86 @@ body.hw-edit .hw-hide { display: block; }
 .set-tabs { display: flex; gap: 10px; margin: 16px 0; }
 .set-tabs button { padding: 10px 16px; border-radius: 999px; border: 1px solid #ffffff22; background: transparent; color: #aab6c6; font-size: 15px; }
 .set-tabs button.active { background: rgba(111, 195, 250, .16); color: #fff; border-color: #6fc3fa; }
-.set-body { overflow: auto; display: flex; flex-direction: column; gap: 10px; min-height: 260px; }
-.set-note { margin: 0; font-size: 14px; color: #8aa0bd; line-height: 1.45; }
-.set-row { display: flex; gap: 10px; flex-wrap: wrap; }
-.set-body button { min-height: 48px; padding: 0 18px; border-radius: 14px; border: 1px solid #ffffff22; background: #ffffff0d; color: #eaf2ff; font-size: 15px; }
-.set-body button.on { background: #d9e9fd; color: #202e40; border-color: #d9e9fd; }
-.set-switch { display: flex !important; justify-content: space-between; align-items: center; width: 100%; }
-.set-switch b { color: #8aa0bd; font-weight: 500; font-size: 13px; }
-.set-fav { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 14px; background: #ffffff08; font-size: 15px; }
+/* Окно «Настройки»: один вид для всех вкладок. Блок — рамка с заголовком; строка — название и пояснение слева, управление справа; строки разделяет линия. Цвета — из переменных темы, поэтому светлой и тёмной теме отдельные правила не нужны. */
+.set-sheet { --set-btn: rgba(2, 6, 12, .94); --set-on: rgba(111, 195, 250, .18); --set-track: rgba(150, 190, 240, .32); --set-primary: #2f6fb4; --set-danger: #ff8a9a; }
+:root[data-theme="light"] .set-sheet { --set-btn: rgba(255, 255, 255, .8); --set-on: rgba(47, 111, 209, .12); --set-track: rgba(27, 38, 64, .22); --set-danger: #c2394f; }
+.set-body { overflow: auto; display: flex; flex-direction: column; min-height: 260px; }
+.set-note { margin: 0 2px 14px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.set-block { margin: 0 0 14px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; }
+.set-block-title { margin: 12px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.set-block-note { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.set-block-note:empty, .set-note:empty { display: none; }
+.set-line { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; }
+.set-line + .set-line { border-top: 1px solid var(--line); }
+.set-line.stack { flex-direction: column; align-items: stretch; gap: 10px; }
+.set-line-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.set-line-name { font-size: 16px; font-weight: 600; color: var(--text); }
+.set-line small { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.set-link { cursor: pointer; }
+.set-link-mark { font-style: normal; font-size: 22px; line-height: 1; color: var(--muted); }
+.set-line.danger .set-line-name, .set-line.danger .set-link-mark { color: var(--set-danger); }
+.set-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.set-actions { justify-content: flex-end; margin: 4px 0 14px; }
+.set-row input { flex: 1 1 auto; width: auto; }
+.set-body input:not([type="checkbox"]), .set-body select, .set-body textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font: inherit; font-size: 15px; }
+.set-body textarea { min-height: 96px; padding: 10px 12px; resize: vertical; }
+.set-body input::placeholder, .set-body textarea::placeholder { color: var(--muted); opacity: .8; }
+.set-body button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--set-btn); color: var(--text); font-size: 15px; font-weight: 500; }
+.set-body button:disabled { opacity: .4; }
+.set-body button.on { background: var(--set-on); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.set-body button.primary { background: var(--set-primary); border-color: var(--set-primary); color: #fff; font-weight: 600; }
+.set-body .set-actions button { min-width: 120px; }
+/* Переключатели: одна форма у кнопки (карточки) и у строки с полем (ассистент). */
+.set-body .toggle, .set-body .set-switch i { position: relative; flex: 0 0 auto; display: block; width: 46px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 13px; background: var(--set-track); transition: background .2s ease; }
+.set-body .toggle::after, .set-body .set-switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s ease; }
+.set-body .toggle.on, .set-body .set-switch input:checked + i { background: var(--accent); }
+.set-body .toggle.on::after, .set-body .set-switch input:checked + i::after { transform: translateX(20px); }
+.set-switch { cursor: pointer; }
+.set-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.set-switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Плитки: виджеты, плитки состояния и виды визуализатора в две колонки. */
+.set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 0 14px; }
+.set-body .set-tile { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 56px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-soft); color: var(--text); text-align: left; font-size: 15px; font-weight: 500; }
+.set-tile-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.set-tile-copy strong { font-size: 15px; font-weight: 600; color: var(--text); }
+.set-tile-copy small { font-size: 12px; color: var(--muted); }
+.set-thumb { position: relative; width: 64px; height: 40px; flex: 0 0 auto; border-radius: 9px; background: linear-gradient(135deg, #1f3a66, #0a1220); }
+.set-thumb::before { content: ""; position: absolute; left: 8px; top: 8px; width: 52%; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .18); }
+.set-thumb.t1 { background: linear-gradient(135deg, #27402a, #0a120c); }
+.set-thumb.t2 { background: linear-gradient(135deg, #3b2440, #120a16); }
+.set-thumb.has-icon::before { display: none; }
+.set-thumb svg { position: absolute; inset: 0; margin: auto; width: 28px; height: 28px; fill: none; stroke: #cfe6ff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Карточки с картинкой: виды фона и тема. */
+.look-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.set-body .look-card, .set-body .fav-card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 2px solid var(--line); border-radius: 16px; background: var(--surface-soft); color: var(--text); text-align: left; }
+.set-body .look-card.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--set-on); }
+.look-prev { position: relative; display: block; height: 84px; border-radius: 10px; overflow: hidden; background: #0a1220; }
+.look-prev i { position: absolute; border-radius: 8px; background: #16223a; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, .08); }
+.look-prev i:nth-child(1) { left: 8px; top: 8px; width: 55%; height: 40%; }
+.look-prev i:nth-child(2) { left: 8px; bottom: 8px; width: 40%; height: 32%; }
+.look-prev img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.look-prev:has(img) i { display: none; }
+.look-src-online .look-prev { background: linear-gradient(135deg, #2a4a7a, #0a1220); }
+.look-src-local .look-prev { background: #1a2433; }
+.look-src-black .look-prev { background: #000; }
+.look-src-black .look-prev img { filter: grayscale(1) contrast(1.05); }
+.look-name { font-size: 15px; font-weight: 600; color: var(--text); }
+.look-radio { position: absolute; right: 12px; bottom: 12px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--set-track); }
+.look-card.on .look-radio { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--surface); }
+.fav-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 10px 0 14px; }
+.fav-card .look-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.set-body .fav-remove { align-self: flex-start; min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 14px; }
+/* Точки акцента: цвет задан инлайн, здесь только размер и выделение. */
+.set-body .accent-dot { flex: 0 0 34px; width: 34px; height: 34px; min-width: 0; min-height: 34px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+.set-body .accent-dot.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--accent); }
+/* Редкие блоки ассистента свёрнуты: заголовок и отметка «Задан / Не задан» в одной строке. */
+.set-fold > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+.set-fold > summary::-webkit-details-marker { display: none; }
+.set-fold > summary .set-block-title { margin: 12px 0; }
+.set-fold[open] { padding-bottom: 6px; }
+.set-fold-state { margin-left: auto; font-size: 13px; color: var(--muted); }
+.set-fold > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .2s ease; }
+.set-fold[open] > summary::after { transform: rotate(-135deg); }
 
 /* Карточки обогрева руля и стекла. */
 .hw-heat .hw-body { display: flex; align-items: center; justify-content: center; flex: 1; }
@@ -778,11 +848,6 @@ body.player-expanded .hero-bottom.in-stage { height: auto; }
 :root[data-theme="light"] .set-close { background: #ffffff; color: #1b2640; border: 1px solid #d5dbe5; }
 :root[data-theme="light"] .set-tabs button { background: #ffffff; color: #5f6f88; border-color: #d5dbe5; }
 :root[data-theme="light"] .set-tabs button.active { background: rgba(47, 111, 209, .12); color: #1b2640; border-color: #2f6fd1; }
-:root[data-theme="light"] .set-body button { background: #ffffff; color: #1b2640; border-color: #d5dbe5; }
-:root[data-theme="light"] .set-body button.on { background: #d9e9fd; color: #202e40; border-color: #2f6fd1; }
-:root[data-theme="light"] .set-note { color: #5f6f88; }
-:root[data-theme="light"] .set-switch b { color: #5f6f88; }
-:root[data-theme="light"] .set-fav { background: #ffffff; color: #1b2640; border: 1px solid #d5dbe5; }
 /* Развёрнутый плеер: часы и погода той же высоты, что и плеер. */
 body.player-expanded .hero-bottom.in-stage > .hero-clock, body.player-expanded .hero-bottom.in-stage > #weather-widget { align-self: stretch; height: auto !important; min-height: 0 !important; }
 
@@ -1439,10 +1504,10 @@ body:not(.player-expanded) .action-slots { --row-y: 65px; }
 body:not(.player-expanded) #open-settings { transform: translateY(45px); }
 
 /* Tabs and tab-like buttons (page tabs, +Слот, Настройки, Settings tabs and option buttons) use the same background as the clock and weather cards (1.2.512). Dark theme only; the active/selected state keeps its highlight. */
-:root:not([data-theme="light"]) .page-tabs button:not(.active), :root:not([data-theme="light"]) .add-slot-button, :root:not([data-theme="light"]) #open-settings, :root:not([data-theme="light"]) .set-tabs button:not(.active), :root:not([data-theme="light"]) .set-row button:not(.on) { background: rgba(2, 6, 12, .94) !important; }
+:root:not([data-theme="light"]) .page-tabs button:not(.active), :root:not([data-theme="light"]) .add-slot-button, :root:not([data-theme="light"]) #open-settings, :root:not([data-theme="light"]) .set-tabs button:not(.active) { background: rgba(2, 6, 12, .94) !important; }
 
 /* Light theme: tabs and tab-like buttons use the same white card background as the clock and weather cards. The active/selected state keeps its highlight. */
-:root[data-theme="light"] .page-tabs button:not(.active), :root[data-theme="light"] .add-slot-button, :root[data-theme="light"] #open-settings, :root[data-theme="light"] .set-tabs button:not(.active), :root[data-theme="light"] .set-row button:not(.on) { background: rgba(255, 255, 255, .8) !important; }
+:root[data-theme="light"] .page-tabs button:not(.active), :root[data-theme="light"] .add-slot-button, :root[data-theme="light"] #open-settings, :root[data-theme="light"] .set-tabs button:not(.active) { background: rgba(255, 255, 255, .8) !important; }
 
 /* Heat toggles (steering wheel, windshield, rear window) light their lamp in the same orange as the seat heaters (1.2.515). */
 .action-slot.heat-slot.state-on .single-lamp { background: #ff8e5c; box-shadow: 0 0 11px rgba(255, 142, 92, .8); }
@@ -1466,9 +1531,6 @@ body:not(.player-expanded) #open-settings { transform: translateY(45px); }
 :root[data-theme="light"] .slot-menu { background: rgba(255, 255, 255, .8) !important; }
 :root[data-theme="light"] .slot-menu button { background: rgba(255, 255, 255, .8) !important; }
 
-/* Settings → Карточки rows (.set-switch) use the same background as the clock and weather cards (1.2.520). */
-:root:not([data-theme="light"]) .set-switch { background: rgba(2, 6, 12, .94) !important; }
-:root[data-theme="light"] .set-switch { background: rgba(255, 255, 255, .8) !important; }
 
 /* Cover mode: the camera strip hangs under the top edge of the screen with all four corners rounded and a visible top border (1.2.522). The rule at line ~1176 had squared the top corners. */
 body.player-expanded #top-pills #radar-strip { border-radius: 12px !important; border-top: 1px solid rgba(255, 157, 77, .6) !important; }
@@ -1559,62 +1621,7 @@ body:not(.player-expanded) .hero { padding-top: 26px !important; }
 .calendar-task-due { color: #8aa0b8; font-size: 13px; white-space: nowrap; }
 .calendar-task-done { flex-shrink: 0; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .16); background: transparent; color: inherit; font: inherit; font-size: 14px; }
 .calendar-tasks button:disabled, .calendar-tasks input:disabled, .calendar-tasks select:disabled { opacity: .45; }
-/* Settings: accent colour dots and the glass card style. */
-.set-sheet .set-row .accent-dot { flex: 0 0 34px; width: 34px !important; height: 34px !important; min-width: 0 !important; min-height: 34px !important; border-radius: 50% !important; border: 2px solid transparent; padding: 0; background: var(--dot) !important; }
-.set-sheet .set-row .accent-dot.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(111, 195, 250, .5); }
 :root[data-style="glass"] .hw-card { backdrop-filter: blur(16px) saturate(1.25); -webkit-backdrop-filter: blur(16px) saturate(1.25); border-color: rgba(255, 255, 255, .22); }
-/* Settings > Внешний вид: theme preview cards and the reset / done row. */
-.look-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.look-card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 16px; border: 2px solid #243247; background: #0d131c; text-align: left; }
-.look-card.on { border-color: #6fc3fa; box-shadow: 0 0 0 3px rgba(111, 195, 250, .18); }
-.look-prev { position: relative; display: block; height: 84px; border-radius: 10px; overflow: hidden; background: #0a1220; }
-.look-prev i { position: absolute; border-radius: 8px; background: #16223a; }
-.look-prev i:nth-child(1) { left: 8px; top: 8px; width: 55%; height: 40%; }
-.look-prev i:nth-child(2) { left: 8px; bottom: 8px; width: 40%; height: 32%; }
-.look-light .look-prev { background: #f2f5f9; }
-.look-light .look-prev i { background: #fff; }
-.look-auto .look-prev { background: linear-gradient(90deg, #0a1220 50%, #f2f5f9 50%); }
-.look-auto .look-prev i { background: rgba(120, 140, 170, .35); }
-.look-name { font-size: 15px; font-weight: 600; color: #e8edf3; }
-.look-radio { position: absolute; right: 12px; top: 12px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #5b6b7d; }
-.look-card.on .look-radio { background: #6fc3fa; border-color: #6fc3fa; }
-.look-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
-.look-actions button { padding: 10px 18px; border-radius: 10px; border: 1px solid #2d3d55; background: #1c2736; color: #e8edf3; font-size: 14px; }
-.look-actions .look-done { background: #2f6fb4; border-color: #2f6fb4; }
-.set-sheet .look-card, .set-sheet .look-card.on { background: #0d131c !important; color: #e8edf3 !important; }
-.set-sheet .look-card .look-name { color: #e8edf3 !important; }
-:root[data-theme="light"] .set-sheet .look-card, :root[data-theme="light"] .set-sheet .look-card.on { background: #f7f9fc !important; color: #1c2736 !important; }
-:root[data-theme="light"] .set-sheet .look-card .look-name { color: #1c2736 !important; }
-/* Look tab alignment fixes: previews stay inside their halves, dark preview visible, one selected style everywhere, equal buttons. */
-.look-prev i { border: 1px solid rgba(255, 255, 255, .08); box-sizing: border-box; }
-.look-auto .look-prev i:nth-child(1) { width: 36%; }
-.look-auto .look-prev i:nth-child(2) { width: 28%; }
-.look-auto .look-prev i { background: rgba(120, 140, 170, .45); }
-.look-dark .look-prev i { background: #1c2b48; }
-.set-sheet .set-row button.on { background: rgba(111, 195, 250, .2); border-color: #6fc3fa; color: #e8edf3; }
-.set-sheet .look-actions button { height: 44px; min-width: 120px; font-size: 15px; font-weight: 600; }
-.set-sheet .look-cards { margin-bottom: 8px; }
-.set-sheet .set-note { margin-top: 10px; margin-bottom: 8px; }
-/* Theme card radio: sits on the name row (bottom-right), same size and style on every card. */
-.set-sheet .look-card .look-radio { top: auto !important; bottom: 6px !important; right: 12px !important; width: 18px !important; height: 18px !important; border: 2px solid #5b6b7d !important; background: transparent !important; box-sizing: border-box; }
-.set-sheet .look-card.on .look-radio { background: #6fc3fa !important; border-color: #6fc3fa !important; box-shadow: inset 0 0 0 3px #0d131c; }
-/* Settings > Обои: source cards and favourite thumbnails in the same style as the theme cards. */
-.look-src-online .look-prev { background: linear-gradient(135deg, #2a4a7a, #0a1220); }
-.look-src-local .look-prev { background: #1a2433; }
-.look-src-black .look-prev { background: #000; }
-.fav-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 8px; }
-.fav-card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 16px; border: 2px solid #243247; background: #0d131c; }
-.fav-card .look-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.fav-remove { align-self: flex-start; padding: 6px 12px; border-radius: 8px; border: 1px solid #2d3d55; background: #1c2736; color: #e8edf3; font-size: 13px; }
-.set-sheet .fav-card, .set-sheet .fav-card .look-name { color: #e8edf3 !important; }
-/* Settings: every tab uses the same button, switch-row and input style as the look cards. */
-.set-sheet .set-row button:not(.set-close):not(.accent-dot):not(.look-card):not(.fav-remove),
-.set-sheet .set-switch { min-height: 44px; padding: 10px 16px; border-radius: 12px; border: 1px solid #243247; background: #0d131c; color: #e8edf3; font-size: 15px; }
-.set-sheet .set-row button.on { background: rgba(111, 195, 250, .2); border-color: #6fc3fa; color: #e8edf3; }
-.set-sheet .set-switch { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; margin-top: 6px; }
-.set-sheet .set-switch b { font-weight: 600; color: #8fa0b8; }
-.set-sheet .set-custom input, .set-sheet input[type="password"], .set-sheet input.assistant-secret, .set-sheet input[type="url"] { min-height: 44px; flex: 1 1 auto; padding: 10px 14px; border-radius: 12px; border: 1px solid #243247; background: #0d131c; color: #e8edf3; font-size: 15px; }
-.set-sheet .set-note + .set-switch, .set-sheet .set-switch + .set-note { margin-top: 10px; }
 /* Slot picker in the new style: same sheet, pills, cards and footer as Settings. */
 .picker-sheet { background: #111824 !important; border: 1px solid #243247 !important; border-radius: 16px !important; }
 .picker-header h2 { color: #e8edf3; }
@@ -1649,70 +1656,6 @@ body:not(.player-expanded) .hero { padding-top: 26px !important; }
 :root[data-theme="light"] .slot-menu { background: #f7f9fc !important; border-color: #d5dce6 !important; }
 :root[data-theme="light"] .slot-menu button { background: #fff !important; border-color: #d5dce6 !important; color: #1c2736 !important; }
 :root[data-theme="light"] .slot-menu button.danger { color: #c2394f !important; }
-/* Settings tabs Карточки / Музыка / О программе: groups and rows as in the agreed tabs mockup (tabs_mock.png). */
-.set-sheet .set-group { display: grid; gap: 10px; margin-bottom: 14px; padding: 12px; border: 1px solid #1e2a3c; border-radius: 16px; background: #0b1119; }
-.set-sheet .set-group > .set-note { margin: 2px 4px 0; }
-.set-sheet .set-item { display: flex; align-items: center; gap: 14px; padding: 12px; border: 1px solid #243247; border-radius: 14px; background: #0d131c; }
-.set-sheet .set-item-copy { flex: 1; min-width: 0; display: grid; gap: 3px; }
-.set-sheet .set-item-copy strong { color: #e8edf3; font-weight: 600; font-size: 16px; }
-.set-sheet .set-item-copy small { color: #8fa0b8; font-size: 13px; }
-.set-sheet .set-item-head { align-items: flex-start; }
-.set-sheet .set-thumb { width: 84px; height: 52px; flex: 0 0 auto; border-radius: 10px; background: linear-gradient(135deg, #1f3a66, #0a1220); position: relative; }
-.set-sheet .set-thumb::before { content: ""; position: absolute; left: 10px; top: 10px; width: 52%; height: 14px; border-radius: 6px; background: rgba(255, 255, 255, .18); }
-.set-sheet .set-thumb.t1 { background: linear-gradient(135deg, #27402a, #0a120c); }
-.set-sheet .set-thumb.t2 { background: linear-gradient(135deg, #3b2440, #120a16); }
-.set-sheet .toggle { position: relative; flex: 0 0 auto; width: 52px !important; height: 30px !important; min-height: 30px !important; padding: 0 !important; border: 0 !important; border-radius: 15px !important; background: #2a3646 !important; }
-.set-sheet .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s; }
-.set-sheet .toggle.on { background: #2f6fb4 !important; }
-.set-sheet .toggle.on::after { transform: translateX(22px); }
-.set-sheet .badge { flex: 0 0 auto; padding: 4px 12px; border-radius: 999px; border: 1px solid #3a4658; color: #8fa0b8; font-size: 13px; }
-.set-sheet .badge.ok { color: #8fe0a0; border-color: #2f6f45; background: rgba(60, 160, 90, .15); }
-.set-sheet .set-actions { display: flex; gap: 10px; }
-.set-sheet .set-actions button { flex: 1 1 0; }
-.set-sheet .set-row button.primary, .set-sheet .about-buttons .primary { background: #2f6fb4 !important; border-color: #2f6fb4 !important; color: #fff !important; font-weight: 600; }
-.set-sheet .about-head .about-ver { display: block; margin: 2px 0; font-size: 26px; font-weight: 700; color: #e8edf3; }
-.set-sheet .about-buttons { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.set-sheet .set-link { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 52px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; color: #e8edf3; font-size: 16px; text-align: left; }
-.set-sheet .set-link i { font-style: normal; color: #8fa0b8; font-size: 22px; }
-.set-sheet .set-link + .set-link { border-top: 1px solid #1e2a3c; border-radius: 0; }
-.set-sheet .set-link.danger, .set-sheet .set-link.danger i { color: #ff8a9a; }
-:root[data-theme="light"] .set-sheet .set-group { background: #f3f6fa; border-color: #d5dce6; }
-:root[data-theme="light"] .set-sheet .set-item { background: #fff; border-color: #d5dce6; }
-:root[data-theme="light"] .set-sheet .set-item-copy strong, :root[data-theme="light"] .set-sheet .set-link, :root[data-theme="light"] .set-sheet .about-head .about-ver { color: #1c2736; }
-:root[data-theme="light"] .set-sheet .set-link + .set-link { border-top-color: #d5dce6; }
-:root[data-theme="light"] .set-sheet .toggle { background: #c9d2de !important; }
-:root[data-theme="light"] .set-sheet .toggle.on { background: #2f6fb4 !important; }
-:root[data-theme="light"] .set-sheet .badge { border-color: #c9d2de; }
-:root[data-theme="light"] .set-sheet .set-link.danger, :root[data-theme="light"] .set-sheet .set-link.danger i { color: #c2394f; }
-/* Settings: real pictures in the source cards, icons in the widget rows. */
-.set-sheet .look-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.set-sheet .look-prev:has(img) i { display: none; }
-.set-sheet .set-thumb.has-icon::before { display: none; }
-.set-sheet .set-thumb svg { position: absolute; inset: 0; margin: auto; width: 30px; height: 30px; fill: none; stroke: #cfe6ff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.set-sheet .look-src-black .look-prev img { filter: grayscale(1) contrast(1.05); }
-.set-sheet .look-src-black .look-prev img.bw-cycle { filter: grayscale(1) contrast(1.05); }
-/* Settings in the light theme: buttons, pills, inputs and selected states use light colours (the dark defaults above are for the dark theme). */
-:root[data-theme="light"] .set-sheet .set-row button:not(.set-close):not(.accent-dot):not(.look-card):not(.fav-remove):not(.primary),
-:root[data-theme="light"] .set-sheet .set-switch,
-:root[data-theme="light"] .set-sheet .set-link { background: #ffffff !important; color: #1c2736 !important; border-color: #c9d2de !important; }
-:root[data-theme="light"] .set-sheet .set-row button.on { background: rgba(47, 111, 180, .12) !important; border-color: #2f6fb4 !important; color: #1c2736 !important; }
-:root[data-theme="light"] .set-sheet .set-row button.primary, :root[data-theme="light"] .set-sheet .about-buttons .primary { background: #2f6fb4 !important; border-color: #2f6fb4 !important; color: #ffffff !important; }
-:root[data-theme="light"] .set-sheet .set-custom input, :root[data-theme="light"] .set-sheet input[type="password"], :root[data-theme="light"] .set-sheet input[type="url"] { background: #ffffff !important; color: #1c2736 !important; border-color: #c9d2de !important; }
-:root[data-theme="light"] .set-sheet input.assistant-secret { background: var(--surface-soft) !important; color: var(--text) !important; border-color: var(--line) !important; }
-:root[data-theme="light"] .set-sheet .set-custom input::placeholder, :root[data-theme="light"] .set-sheet input::placeholder { color: #8a97a8; }
-:root[data-theme="light"] .set-sheet .set-switch b { color: #5b6b7d; }
-:root[data-theme="light"] .set-sheet .set-item { background: #ffffff; }
-:root[data-theme="light"] .set-sheet .set-row button:not(.set-close):not(.accent-dot):not(.look-card):not(.fav-remove):not(.primary).on { background: rgba(47, 111, 180, .14) !important; border-color: #2f6fb4 !important; color: #1c2736 !important; box-shadow: inset 0 0 0 1px #2f6fb4; }
-.set-sheet .set-row button:not(.set-close):not(.accent-dot):not(.look-card):not(.fav-remove):not(.primary).on { background: rgba(111, 195, 250, .2) !important; border-color: #6fc3fa !important; color: #e8edf3 !important; box-shadow: inset 0 0 0 1px #6fc3fa; }
-/* Wallpaper source cards: the picture fills the whole preview area on the head unit too. */
-.set-sheet .look-cards .look-card .look-prev { display: block; position: relative; width: 100%; height: 84px; overflow: hidden; }
-.set-sheet .look-cards .look-card .look-prev img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-/* Settings > Карточки: widget and tile rows in two columns, so the list fits without scrolling on the head unit. */
-.set-sheet .set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.set-sheet .set-grid .set-item { padding: 10px; gap: 10px; }
-.set-sheet .set-grid .set-thumb { width: 64px; height: 40px; border-radius: 9px; }
-.set-sheet .set-grid .set-item-copy strong { font-size: 15px; }
-.set-sheet .set-grid .set-item-copy small { font-size: 12px; }
 /* Playlist sheet in the same style as the settings and the slot picker: dark sheet, outlined rows, blue primary button. */
 .forecast-card.queue-card { background: #111824 !important; border: 1px solid #243247 !important; border-radius: 16px !important; box-shadow: 0 30px 90px rgba(0, 0, 0, .55) !important; }
 .queue-head h3 { color: #e8edf3 !important; font-size: 22px; font-weight: 700; }

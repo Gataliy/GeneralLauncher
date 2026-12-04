@@ -71,14 +71,17 @@
     const current = themeChoice();
     const options = [["auto", "Как в машине"], ["light", "Светлая"], ["dark", "Тёмная"]];
     body.innerHTML = `
-      <p class="set-note">Тема по умолчанию берётся из машины. Выберите вручную, если машина присылает не то.</p>
-      <div class="look-cards">${options.map(([v, t]) => `<button type="button" data-theme="${v}" class="look-card look-${v}${current === v ? " on" : ""}">${themePreview(v)}<span class="look-name">${t}</span><span class="look-radio"></span></button>`).join("")}</div>
-      <p class="set-note">Оформление карточек: плотные или стеклянные.</p>
-      <div class="set-row">${[["solid", "Плотные"], ["glass", "Стекло"]].map(([v, t]) => `<button type="button" data-cardstyle="${v}" class="${cardStyleMode() === v ? "on" : ""}">${t}</button>`).join("")}</div>
-      <p class="set-note">Акцентный цвет кнопок и подсветки.</p>
-      <div class="set-row">${ACCENTS.map(([v, c, t]) => `<button type="button" data-accent="${v}" class="accent-dot${accentMode() === v ? " on" : ""}" style="background:${c} !important" aria-label="${t}" title="${t}"></button>`).join("")}</div>
-      `;
-    body.insertAdjacentHTML("beforeend", '<div class="look-actions"><button type="button" class="look-reset" data-look-reset>Сбросить</button><button type="button" class="look-done" data-look-done>Готово</button></div>');
+      <div class="set-block">
+        <h4 class="set-block-title">Тема</h4>
+        <p class="set-block-note">Тема по умолчанию берётся из машины. Выберите вручную, если машина присылает не то.</p>
+        <div class="set-line stack"><div class="look-cards">${options.map(([v, t]) => `<button type="button" data-theme="${v}" class="look-card look-${v}${current === v ? " on" : ""}">${themePreview(v)}<span class="look-name">${t}</span><span class="look-radio"></span></button>`).join("")}</div></div>
+      </div>
+      <div class="set-block">
+        <h4 class="set-block-title">Карточки и цвет</h4>
+        <div class="set-line"><span class="set-line-text"><span class="set-line-name">Оформление</span><small>Плотные или стеклянные</small></span><span class="set-row">${[["solid", "Плотные"], ["glass", "Стекло"]].map(([v, t]) => `<button type="button" data-cardstyle="${v}" class="${cardStyleMode() === v ? "on" : ""}">${t}</button>`).join("")}</span></div>
+        <div class="set-line"><span class="set-line-text"><span class="set-line-name">Акцентный цвет</span><small>Кнопки и подсветка</small></span><span class="set-row">${ACCENTS.map(([v, c, t]) => `<button type="button" data-accent="${v}" class="accent-dot${accentMode() === v ? " on" : ""}" style="background:${c} !important" aria-label="${t}" title="${t}"></button>`).join("")}</span></div>
+      </div>`;
+    body.insertAdjacentHTML("beforeend", '<div class="set-row set-actions"><button type="button" data-look-reset>Сбросить</button><button type="button" class="primary" data-look-done>Готово</button></div>');
     body.querySelector("[data-look-reset]").addEventListener("click", () => confirmAction({
       title: "Сбросить оформление?",
       text: "Тема, стиль карточек и акцентный цвет вернутся к значениям по умолчанию.",
@@ -120,7 +123,7 @@
     const favorites = loadWallpaperFavorites();
     const items = favorites.length
       ? favorites.map((url, i) => `<div class="set-fav"><span>Обои ${i + 1}</span><button type="button" data-remove="${i}">Удалить</button></div>`).join("")
-      : `<p class="set-note">Избранного пока нет. Долгое нажатие на пустом месте главного экрана сохраняет текущие обои.</p>`;
+      : `<p class="set-block-note">Избранного пока нет. Долгое нажатие на пустом месте главного экрана сохраняет текущие обои.</p>`;
     const favCards = favorites.map((url, i) => `<div class="look-card fav-card"><span class="look-prev"><img src="${escapeHtml(url)}" alt=""></span><span class="look-name">Обои ${i + 1}</span><button type="button" class="fav-remove" data-remove="${i}">Удалить</button></div>`).join("");
     const source = wallpaperSource();
     const servers = enabledServerIds();
@@ -135,24 +138,28 @@
     let details = "";
     if (source === "online") {
       details = `
-        <p class="set-note">Серверы используются по очереди. Выключенные не запрашиваются.</p>
-        <div class="set-row">${WALLPAPER_SERVER_IDS.map(server => `<button type="button" data-server="${server.id}" class="${servers.includes(server.id) ? "on" : ""}">${server.name}</button>`).join("")}</div>
-        <p class="set-note">Свой сервер: адрес картинки, где {w} и {h} заменяются размером экрана. Пусто — не использовать.</p>
-        <div class="set-row set-custom"><input type="url" id="wall-custom" placeholder="https://..." value="${escapeHtml(customServerUrl())}"><button type="button" data-act="custom-save">Сохранить</button></div>`;
+        <div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Серверы</span><small>Используются по очереди. Выключенные не запрашиваются</small></span><div class="set-row">${WALLPAPER_SERVER_IDS.map(server => `<button type="button" data-server="${server.id}" class="${servers.includes(server.id) ? "on" : ""}">${server.name}</button>`).join("")}</div></div>
+        <div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Свой сервер</span><small>Адрес картинки, где {w} и {h} заменяются размером экрана. Пусто — не использовать</small></span><div class="set-row set-custom"><input type="url" id="wall-custom" placeholder="https://..." value="${escapeHtml(customServerUrl())}"><button type="button" data-act="custom-save">Сохранить</button></div></div>`;
     } else if (source === "local") {
       const pickedNow = localPickIndex();
       details = localOpen
-        ? `<p class="set-note">Нажмите картинку, чтобы поставить её на главный экран. Всего: ${LOCAL_WALLPAPERS.length}.</p><div class="local-grid">${LOCAL_WALLPAPERS.map((url, i) => `<button type="button" data-pick="${i}" class="local-cell${i === (pickedNow >= 0 ? pickedNow : 0) ? " on" : ""}"><img src="${escapeHtml(url)}" alt=""></button>`).join("")}</div><div class="set-row local-close-row"><button type="button" class="local-close" data-local-close aria-label="Закрыть">×</button></div>`
-        : `<p class="set-note">Нажмите на «Свои файлы» ещё раз, чтобы увидеть все свои обои (${LOCAL_WALLPAPERS.length}).</p>`;
+        ? `<div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Свои картинки</span><small>Нажмите картинку, чтобы поставить её на главный экран. Всего: ${LOCAL_WALLPAPERS.length}</small></span><div class="local-grid">${LOCAL_WALLPAPERS.map((url, i) => `<button type="button" data-pick="${i}" class="local-cell${i === (pickedNow >= 0 ? pickedNow : 0) ? " on" : ""}"><img src="${escapeHtml(url)}" alt=""></button>`).join("")}</div><div class="set-row local-close-row"><button type="button" class="local-close" data-local-close aria-label="Закрыть">×</button></div></div>`
+        : `<p class="set-block-note">Нажмите на «Свои файлы» ещё раз, чтобы увидеть все свои обои (${LOCAL_WALLPAPERS.length}).</p>`;
     } else {
-      details = '<p class="set-note">Фон выключен: только чёрный экран.</p>';
+      details = '<p class="set-block-note">Фон выключен: только чёрный экран.</p>';
     }
     body.innerHTML = `
-      <div class="look-cards">${sources.map(([v, t]) => `<button type="button" data-source="${v}" class="look-card look-src-${v}${source === v ? " on" : ""}"><span class="look-prev">${sourcePreview(v)}</span><span class="look-name">${t}</span><span class="look-radio"></span></button>`).join("")}</div>
-      ${details}
-      <div class="set-row"><button type="button" data-act="new">Новые обои</button><button type="button" data-act="save">Сохранить текущие</button></div>
-      ${favorites.length ? `<div class="fav-grid">${favCards}</div>` : items}
-      ${favorites.length ? `<div class="set-row"><button type="button" data-act="clear">Очистить избранное</button></div>` : ""}`;
+      <div class="set-block">
+        <h4 class="set-block-title">Фон</h4>
+        <div class="set-line stack"><div class="look-cards">${sources.map(([v, t]) => `<button type="button" data-source="${v}" class="look-card look-src-${v}${source === v ? " on" : ""}"><span class="look-prev">${sourcePreview(v)}</span><span class="look-name">${t}</span><span class="look-radio"></span></button>`).join("")}</div></div>
+        ${details}
+      </div>
+      <div class="set-block">
+        <h4 class="set-block-title">Избранное</h4>
+        <div class="set-line"><span class="set-line-text"><span class="set-line-name">Обои на экране</span><small>Новые — случайные из выбранного источника</small></span><span class="set-row"><button type="button" data-act="new">Новые обои</button><button type="button" data-act="save">Сохранить текущие</button></span></div>
+        ${favorites.length ? `<div class="fav-grid">${favCards}</div>` : items}
+        ${favorites.length ? `<div class="set-row set-actions"><button type="button" data-act="clear">Очистить избранное</button></div>` : ""}
+      </div>`;
     body.querySelector('[data-act="new"]').addEventListener("click", () => { setHeroWallpaper(true); });
     body.querySelector('[data-act="save"]').addEventListener("click", () => {
       const url = currentWallpaperUrl();
@@ -236,15 +243,15 @@
     const cardHidden = id => !!(window.hwIsHidden && window.hwIsHidden(id));
     const tileOn = key => !!(window.hwTileEnabled && window.hwTileEnabled(key));
     body.innerHTML = `
-      <div class="set-group">
-        <p class="set-note">Виджеты главного экрана</p>
-        <div class="set-grid">${Object.keys(names).map((id, i) => `<div class="set-item"><span class="set-thumb has-icon t${i % 3}">${CARD_ICONS[id] || ""}</span><span class="set-item-copy"><strong>${names[id]}</strong><small>${cardHidden(id) ? "Скрыта, вернётся на своё место" : "Показана"}</small></span><button type="button" class="toggle${cardHidden(id) ? "" : " on"}" data-card="${id}" aria-label="${names[id]}"></button></div>`).join("")}</div>
+      <div class="set-block">
+        <h4 class="set-block-title">Виджеты главного экрана</h4>
+        <div class="set-grid">${Object.keys(names).map((id, i) => `<div class="set-tile"><span class="set-thumb has-icon t${i % 3}">${CARD_ICONS[id] || ""}</span><span class="set-tile-copy"><strong>${names[id]}</strong><small>${cardHidden(id) ? "Скрыта, вернётся на своё место" : "Показана"}</small></span><button type="button" class="toggle${cardHidden(id) ? "" : " on"}" data-card="${id}" aria-label="${names[id]}"></button></div>`).join("")}</div>
       </div>
-      <div class="set-group">
-        <p class="set-note">Плитки состояния автомобиля</p>
-        <div class="set-grid">${(window.hwTileDefs ? window.hwTileDefs() : []).map(t => `<div class="set-item"><span class="set-item-copy"><strong>${t.title}</strong><small>${tileOn(t.key) ? "Показана" : "Скрыта"}</small></span><button type="button" class="toggle${tileOn(t.key) ? " on" : ""}" data-tile="${t.key}" aria-label="${t.title}"></button></div>`).join("")}</div>
+      <div class="set-block">
+        <h4 class="set-block-title">Плитки состояния автомобиля</h4>
+        <div class="set-grid">${(window.hwTileDefs ? window.hwTileDefs() : []).map(t => `<div class="set-tile"><span class="set-tile-copy"><strong>${t.title}</strong><small>${tileOn(t.key) ? "Показана" : "Скрыта"}</small></span><button type="button" class="toggle${tileOn(t.key) ? " on" : ""}" data-tile="${t.key}" aria-label="${t.title}"></button></div>`).join("")}</div>
       </div>
-      <div class="set-row"><button type="button" data-act="layout">Сбросить раскладку карточек</button></div>
+      <div class="set-row set-actions"><button type="button" data-act="layout">Сбросить раскладку карточек</button></div>
       <p class="set-note">Скрытая карточка запоминает своё место и вернётся на него.</p>`;
     body.querySelectorAll("[data-card]").forEach(button => button.addEventListener("click", () => {
       window.hwToggleCard(button.dataset.card);
@@ -365,25 +372,26 @@
       const i = row.items.indexOf(card);
       const hidden = !!card.hidden;
       panel = [
-        isPlayer ? "" : `<div class="set-row scr-line"><span>Показывать</span><span class="scr-seg">${api.rules.map(([v, t]) => `<button type="button" data-rule="${v}" class="${card.when === v ? "on" : ""}">${t}</button>`).join("")}</span></div>`,
-        `<div class="set-row scr-line"><span>Ширина, колонок</span><span class="scr-step"><button type="button" data-span="-1"${card.span <= api.minSpan(screenSel) ? " disabled" : ""}>−</button><b>${card.span}</b><button type="button" data-span="1"${card.span >= api.maxSpan(screenSel) ? " disabled" : ""}>+</button></span></div>`,
-        `<div class="set-row scr-line"><span>Порядок в ряду</span><span class="scr-seg"><button type="button" data-move="-1"${i === 0 ? " disabled" : ""}>◀ раньше</button><button type="button" data-move="1"${i === last ? " disabled" : ""}>позже ▶</button></span></div>`,
-        `<div class="set-row scr-line"><span>Ряд</span><span class="scr-seg"><button type="button" data-torow="${r - 1}"${r === 0 ? " disabled" : ""}>▲ выше</button><button type="button" data-torow="${r + 1}"${r >= lay.rows.length - 1 ? " disabled" : ""}>▼ ниже</button></span></div>`,
-        `<div class="set-row scr-line"><span>Расположение в ряду</span><span class="scr-seg">${api.aligns.map(([v, t]) => `<button type="button" data-justify="${v}" class="${row.justify === v ? "on" : ""}">${t}</button>`).join("")}</span></div>`,
-        `<div class="set-row scr-line"><span>Высота ряда</span><span class="scr-step"><button type="button" data-rowh="-10">−</button><b>${lay.rowH[r]} px</b><button type="button" data-rowh="10">+</button></span></div>`,
-        isPlayer ? "" : `<div class="set-row scr-line"><span>Скрыть карточку</span><button type="button" data-hide class="${hidden ? "on" : ""}">${hidden ? "Скрыта" : "Показана"}</button></div>`
+        isPlayer ? "" : `<div class="set-line"><span class="set-line-name">Показывать</span><span class="scr-seg">${api.rules.map(([v, t]) => `<button type="button" data-rule="${v}" class="${card.when === v ? "on" : ""}">${t}</button>`).join("")}</span></div>`,
+        `<div class="set-line"><span class="set-line-name">Ширина, колонок</span><span class="scr-step"><button type="button" data-span="-1"${card.span <= api.minSpan(screenSel) ? " disabled" : ""}>−</button><b>${card.span}</b><button type="button" data-span="1"${card.span >= api.maxSpan(screenSel) ? " disabled" : ""}>+</button></span></div>`,
+        `<div class="set-line"><span class="set-line-name">Порядок в ряду</span><span class="scr-seg"><button type="button" data-move="-1"${i === 0 ? " disabled" : ""}>◀ раньше</button><button type="button" data-move="1"${i === last ? " disabled" : ""}>позже ▶</button></span></div>`,
+        `<div class="set-line"><span class="set-line-name">Ряд</span><span class="scr-seg"><button type="button" data-torow="${r - 1}"${r === 0 ? " disabled" : ""}>▲ выше</button><button type="button" data-torow="${r + 1}"${r >= lay.rows.length - 1 ? " disabled" : ""}>▼ ниже</button></span></div>`,
+        `<div class="set-line"><span class="set-line-name">Расположение в ряду</span><span class="scr-seg">${api.aligns.map(([v, t]) => `<button type="button" data-justify="${v}" class="${row.justify === v ? "on" : ""}">${t}</button>`).join("")}</span></div>`,
+        `<div class="set-line"><span class="set-line-name">Высота ряда</span><span class="scr-step"><button type="button" data-rowh="-10">−</button><b>${lay.rowH[r]} px</b><button type="button" data-rowh="10">+</button></span></div>`,
+        isPlayer ? "" : `<div class="set-line"><span class="set-line-name">Скрыть карточку</span><button type="button" data-hide class="${hidden ? "on" : ""}">${hidden ? "Скрыта" : "Показана"}</button></div>`
       ].join("");
     }
     body.innerHTML = `
-      <div class="set-group">
-        <p class="set-note">Нажмите карточку на схеме и настройте её. Изменения сразу видны на главном экране.</p>
+      <div class="set-block">
+        <h4 class="set-block-title">Схема экрана</h4>
+        <p class="set-block-note">Нажмите карточку на схеме и настройте её. Изменения сразу видны на главном экране.</p>
         <div class="scr-map">${rowsHtml}</div>
       </div>
-      <div class="set-group">
-        <p class="set-note"><b>${card ? label(screenSel) : "Нет карточек"}</b></p>
+      <div class="set-block">
+        <h4 class="set-block-title">${card ? label(screenSel) : "Нет карточек"}</h4>
         ${panel}
       </div>
-      <div class="set-row"><button type="button" data-act="reset">Сбросить раскладку</button></div>`;
+      <div class="set-row set-actions"><button type="button" data-act="reset">Сбросить раскладку</button></div>`;
     body.querySelectorAll("[data-sel]").forEach(b => b.addEventListener("click", () => { screenSel = b.dataset.sel; renderScreen(); }));
     if (!card) return;
     body.querySelectorAll("[data-rule]").forEach(b => b.addEventListener("click", () => { api.rule(screenSel, b.dataset.rule); renderScreen(); }));
@@ -406,9 +414,10 @@
   // Visualizer styles: the same list as the long press on the visualizer (viz.js).
   function renderViz() {
     body.innerHTML = `
-      <div class="set-group">
-        <p class="set-note">Визуализатор под музыкой. Коротким тапом по нему переключается стиль, долгим нажатием открывается список.</p>
-        <div class="set-grid viz-grid">${(window.vizStyles || []).map(([id, title]) => `<button type="button" class="viz-pick${(window.vizStyle && window.vizStyle()) === id ? " on" : ""}" data-viz="${id}">${title}</button>`).join("")}</div>
+      <div class="set-block">
+        <h4 class="set-block-title">Стиль</h4>
+        <p class="set-block-note">Визуализатор под музыкой. Коротким тапом по нему переключается стиль, долгим нажатием открывается список.</p>
+        <div class="set-grid viz-grid">${(window.vizStyles || []).map(([id, title]) => `<button type="button" class="set-tile viz-pick${(window.vizStyle && window.vizStyle()) === id ? " on" : ""}" data-viz="${id}">${title}</button>`).join("")}</div>
       </div>`;
     body.querySelectorAll("[data-viz]").forEach(button => button.addEventListener("click", () => {
       if (window.setVizStyle) window.setVizStyle(button.dataset.viz);
@@ -418,7 +427,7 @@
   // Настройки ассистента (ключи, модели, режим, память) создаёт assistant.js.
   // Вкладка «Ассистент»: кнопка открывает чат, поля подключения создаёт assistant.js.
   function renderAssistant() {
-    body.innerHTML = '<div class="set-group set-list"><button type="button" class="set-link" data-act="assistant-open"><span>Открыть чат</span><i>›</i></button></div><div class="set-slot"></div>';
+    body.innerHTML = '<div class="set-block"><div class="set-line set-link" role="button" data-act="assistant-open"><span class="set-line-name">Открыть чат</span><i class="set-link-mark">›</i></div></div><div class="set-slot"></div>';
     body.querySelector('[data-act="assistant-open"]').addEventListener("click", () => {
       sheet.hidden = true;
       if (typeof window.openAssistantChat === "function") window.openAssistantChat();
@@ -437,15 +446,15 @@
   function renderAbout() {
     const from = window.LAUNCHER_FROM_UPDATE;
     body.innerHTML = `
-      <div class="set-group">
-        <div class="set-item set-item-head">
-          <span class="set-item-copy"><strong>Generic Launcher</strong><b class="about-ver">${BUILD}</b><small id="update-status">Установлено${from ? " из обновления" : " на ГУ"}.</small></span>
-          <span class="about-buttons"><button type="button" class="primary" data-act="check-update">Проверить обновления</button>${from ? '<button type="button" data-act="drop-update">Вернуть версию с флешки</button>' : ""}</span>
+      <div class="set-block">
+        <div class="set-line">
+          <span class="set-line-text"><span class="set-line-name">Generic Launcher ${BUILD}</span><small id="update-status">Установлено${from ? " из обновления" : " на ГУ"}.</small></span>
+          <span class="set-row"><button type="button" class="primary" data-act="check-update">Проверить обновления</button>${from ? '<button type="button" data-act="drop-update">Вернуть версию с флешки</button>' : ""}</span>
         </div>
       </div>
-      <div class="set-group set-list">
-        <button type="button" class="set-link" data-act="tour"><span>Показать обучение</span><i>›</i></button>
-        <button type="button" class="set-link danger" data-act="reset-all"><span>Сбросить все настройки</span><i>›</i></button>
+      <div class="set-block">
+        <div class="set-line set-link" role="button" data-act="tour"><span class="set-line-name">Показать обучение</span><i class="set-link-mark">›</i></div>
+        <div class="set-line set-link danger" role="button" data-act="reset-all"><span class="set-line-name">Сбросить все настройки</span><i class="set-link-mark">›</i></div>
       </div>
       <p class="set-note">Сбрасываются раскладка, карточки, обои, избранное, тема и слоты. Перед сбросом попросит подтверждение.</p>`;
     body.querySelector('[data-act="check-update"]').addEventListener("click", checkUpdateClicked);
