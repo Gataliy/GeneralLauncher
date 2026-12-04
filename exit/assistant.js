@@ -1543,13 +1543,18 @@
   const NOTICE_FUEL_OK = 15;
   const NOTICE_VOLT_LOW = 11.8;                // В
   const NOTICE_VOLT_OK = 12.2;
+  const NOTICE_LOW_REPEAT_MS = 10 * 60 * 1000; // пока топливо или АКБ низкие: повтор через это время
+  const NOTICE_LOW_TIMES = 3;                  // всего раз о низком уровне за одно падение (первый сразу)
+  const NOTICE_COLD_C = 0;                     // °C: ниже или ровно — заморозки, снова взводится выше NOTICE_COLD_OK
+  const NOTICE_COLD_OK = 2;
   const NOTICE_OPEN_STATES = ["open", "partial", "tilted", "ajar"];
   const NOTICE_WINDOW_NAMES = ["переднее левое", "переднее правое", "заднее левое", "заднее правое"];
   const NOTICE_CAR_COMMANDS = ["get_windows_state", "get_trunk_state", "get_sunroof_state"];
   let unread = 0;                              // непрочитанные уведомления, пока чат закрыт
   let pillTimer = 0;
   const noticeLast = {};                       // окно, багажник, люк: было ли открыто в прошлый раз
-  const noticeLevel = {};                      // топливо и АКБ: уже сообщили о низком уровне
+  const noticeLevel = {};                      // топливо и АКБ: { count, at } при низком уровне; нет записи — в норме
+  let noticeWeather = null;                    // погода: { precip, cold } в прошлый раз; null — ещё не читали
   const mailSeen = new Set();                  // id писем, которые уже видели
   let mailReady = false;                       // первый список писем запомнен
   const calendarSent = new Set();              // события, о которых уже сказали
@@ -1623,12 +1628,11 @@
     return typeof value === "string" && NOTICE_OPEN_STATES.includes(value);
   }
 
-  // true, если с прошлого раза состояние стало «открыто». Первое значение только запоминается.
+  // true, если состояние стало «открыто»: при переходе или уже при первом значении после запуска. Пока открыто — не повторяем.
   function carTurnedOpen(key, open) {
-    const known = Object.prototype.hasOwnProperty.call(noticeLast, key);
     const was = noticeLast[key] === true;
     noticeLast[key] = open;
-    return known && open && !was;
+    return open && !was;
   }
 
   // Ответы состояния машины приходят из hero-widgets.js (applyCarStateCommand) — на главном экране и в обложке.
@@ -1651,14 +1655,24 @@
     }
   });
 
-  // Низкий уровень: уведомляем при переходе вниз; снова взводим только после возврата выше порога, чтобы не мигало на границе.
+  // Низкий уровень: сообщаем сразу, в том числе при первом значении после запуска. Пока уровень низкий, повторяем
+  // каждые NOTICE_LOW_REPEAT_MS, всего NOTICE_LOW_TIMES раз. Вернулся выше порога — взводим снова.
   function lowLevel(key, value, low, ok) {
     if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return false;   // 0 или пусто — нет данных
-    const known = Object.prototype.hasOwnProperty.call(noticeLevel, key);
-    const was = noticeLevel[key] === true;
-    const now = was ? value < ok : value < low;
-    noticeLevel[key] = now;
-    return known && now && !was;
+    const episode = noticeLevel[key];
+    if (!episode) {
+      if (value >= low) return false;
+      noticeLevel[key] = { count: 1, at: Date.now() };
+      return true;
+    }
+    if (value >= ok) {
+      delete noticeLevel[key];
+      return false;
+    }
+    if (episode.count >= NOTICE_LOW_TIMES || Date.now() - episode.at < NOTICE_LOW_REPEAT_MS) return false;
+    episode.count += 1;
+    episode.at = Date.now();
+    return true;
   }
 
   function checkLevels() {
@@ -1669,6 +1683,23 @@
     if (lowLevel("volt", tiggoState.voltage, NOTICE_VOLT_LOW, NOTICE_VOLT_OK)) {
       notify("Машина", "Низкий заряд АКБ", tiggoState.voltage.toFixed(1).replace(".", ",") + " В");
     }
+  }
+
+  // Погода из карточки лаунчера: осадки (дождь, снег, гроза) и заморозки (0 °C и ниже). Первое значение только запоминаем.
+  // Заморозки снова взводятся после возврата выше 2 °C, чтобы не мигало у нуля.
+  function checkWeather() {
+    const condition = (document.getElementById("weather-condition")?.textContent || "").trim();
+    const tempText = (document.getElementById("weather-temperature")?.textContent || "").trim();
+    const found = tempText.replace(/[−–]/g, "-").match(/[+-]?\d+(?:[.,]\d+)?/);
+    if (!condition || condition === "—" || !found) return;
+    const temp = Number(found[0].replace(",", "."));
+    const precip = /гроз|снег|метел|дожд|лив|морос/i.test(condition);
+    const cold = noticeWeather && noticeWeather.cold ? temp < NOTICE_COLD_OK : temp <= NOTICE_COLD_C;
+    const prev = noticeWeather;
+    noticeWeather = { precip, cold };
+    if (!prev) return;
+    if (precip && !prev.precip) notify("Погода", condition.charAt(0).toUpperCase() + condition.slice(1), tempText);
+    if (cold && !prev.cold) notify("Погода", "Заморозки", "возможен гололёд · " + tempText);
   }
 
   // Новые письма — по id из списка Google-хаба. Первый список запоминаем без уведомлений; письма из «Отправленных» не сообщаем.
@@ -1731,6 +1762,7 @@
   function noticeTick() {
     pollCarCover();
     checkLevels();
+    checkWeather();
     checkCalendar();
   }
 
