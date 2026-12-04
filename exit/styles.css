@@ -1945,6 +1945,15 @@ body.assistant-open #open-assistant .av-rest { transform: translateX(8px); trans
 .av-body { transition: fill .4s ease; }
 body.av-low-fuel .av-body { fill: #ffb547; }
 body.av-low-volt .av-body { fill: #ff5a5a; }
+/* Значок на обложке: светящееся кольцо и наклонная орбита вокруг лица. Цвет следует уровням (топливо, АКБ). */
+#open-assistant { --ring: var(--accent); }
+body.av-low-fuel #open-assistant { --ring: #ffb547; }
+body.av-low-volt #open-assistant { --ring: #ff5a5a; }
+#open-assistant::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid var(--ring); box-shadow: 0 0 14px var(--ring); pointer-events: none; animation: ring-pulse 2.4s ease-in-out infinite; }
+#open-assistant::after { content: ""; position: absolute; left: -22px; right: -22px; top: -8px; bottom: -8px; border-radius: 50%; border: 2px solid var(--ring); opacity: .55; pointer-events: none; transform: rotate(-20deg); animation: orbit-spin 9s linear infinite; }
+@keyframes ring-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes orbit-spin { from { transform: rotate(-20deg); } to { transform: rotate(340deg); } }
+@media (prefers-reduced-motion: reduce) { #open-assistant::before, #open-assistant::after { animation: none; } }
 .assistant-title .av .av-body { transform-box: fill-box; transform-origin: center; animation: av-breathe 4s ease-in-out infinite; }
 @keyframes av-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
 @media (prefers-reduced-motion: reduce) {
