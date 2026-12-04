@@ -253,13 +253,13 @@
   .assistant-settings .assistant-switch span { font-size: 16px; }
   .assistant-settings .assistant-hint { margin: 0 0 6px; font-size: 14px; color: var(--muted); }
   .assistant-settings .assistant-mic-status:empty { display: none; }
-  /* Блок провайдеров: строки с подписью слева и переключателем справа, порядок ответа сверху вниз. */
-  .assistant-settings .assistant-providers .assistant-hint { margin: 2px 0 4px; padding: 0; border-radius: 0; background: none; }
-  .assistant-settings .assistant-providers .assistant-switch { margin: 0; padding: 14px 0; justify-content: space-between; gap: 16px; }
-  .assistant-settings .assistant-providers .assistant-switch + .assistant-switch { border-top: 1px solid var(--line); }
-  .assistant-settings .assistant-providers .assistant-switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .assistant-settings .assistant-providers .assistant-switch-name { font-size: 16px; font-weight: 600; color: var(--text); }
-  .assistant-settings .assistant-providers .assistant-switch small { font-size: 13px; color: var(--muted); }
+  /* Блоки со строками (провайдеры, голосовой ввод): подпись слева, переключатель справа, подсказка обычным текстом. */
+  .assistant-settings .assistant-rows .assistant-hint { margin: 2px 0 4px; padding: 0; border-radius: 0; background: none; }
+  .assistant-settings .assistant-rows .assistant-switch { margin: 0; padding: 14px 0; justify-content: space-between; gap: 16px; }
+  .assistant-settings .assistant-rows .assistant-switch + .assistant-switch { border-top: 1px solid var(--line); }
+  .assistant-settings .assistant-rows .assistant-switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .assistant-settings .assistant-rows .assistant-switch-name { font-size: 16px; font-weight: 600; color: var(--text); }
+  .assistant-settings .assistant-rows .assistant-switch small { font-size: 13px; color: var(--muted); }
   .assistant-entry.fresh { animation: assistant-entry-in .22s ease-out both; }
   @keyframes assistant-entry-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .assistant-entry.fresh { animation: none; } }
@@ -349,16 +349,16 @@
   // Поля подключения живут во вкладке «Ассистент» окна «Настройки» (settings.js), а не в окне чата.
   const SETTINGS_FORM = (
     '<div class="assistant-settings">' +
-    '<div class="assistant-block assistant-providers"><h4 class="assistant-block-title">Кто отвечает на разговор и команды</h4>' +
+    '<div class="assistant-block assistant-rows"><h4 class="assistant-block-title">Кто отвечает на разговор и команды</h4>' +
     '<p class="assistant-hint">Отвечают по очереди сверху вниз. Выключенный провайдер пропускается, ключи и адреса при этом не удаляются.</p>' +
     '<label class="assistant-switch"><span class="assistant-switch-text"><span class="assistant-switch-name">Groq</span><small>Отвечает первым</small></span><input type="checkbox" class="assistant-use-groq"><i></i></label>' +
     '<label class="assistant-switch"><span class="assistant-switch-text"><span class="assistant-switch-name">GigaChat</span><small>Если Groq не ответил</small></span><input type="checkbox" class="assistant-use-giga"><i></i></label>' +
     '<label class="assistant-switch"><span class="assistant-switch-text"><span class="assistant-switch-name">Резервный провайдер</span><small>Если не ответили Groq и GigaChat</small></span><input type="checkbox" class="assistant-use-backup"><i></i></label>' +
     '<label class="assistant-switch"><span class="assistant-switch-text"><span class="assistant-switch-name">Yandex</span><small>Последним, через облачную функцию</small></span><input type="checkbox" class="assistant-use-yandex"><i></i></label>' +
     '</div>' +
-    '<div class="assistant-block"><h4 class="assistant-block-title">Голосовой ввод</h4>' +
-    '<label class="assistant-switch"><input type="checkbox" class="assistant-mic-on"><i></i><span>Кнопка микрофона в чате</span></label>' +
-    '<p class="assistant-hint">Текст из микрофона попадает в поле ввода, отправляете его вы кнопкой «Отправить». Если в чате пишет «Нет разрешения на микрофон», разрешите лаунчеру доступ к микрофону в настройках магнитолы.</p>' +
+    '<div class="assistant-block assistant-rows"><h4 class="assistant-block-title">Голосовой ввод</h4>' +
+    '<label class="assistant-switch"><span class="assistant-switch-text"><span class="assistant-switch-name">Кнопка микрофона в чате</span><small>Текст из микрофона попадает в поле ввода</small></span><input type="checkbox" class="assistant-mic-on"><i></i></label>' +
+    '<p class="assistant-hint">Отправляете его кнопкой «Отправить». Если в чате пишет «Нет разрешения на микрофон», разрешите лаунчеру доступ к микрофону в настройках магнитолы.</p>' +
     '<p class="assistant-hint assistant-mic-status"></p>' +
     '</div>' +
     '<div class="assistant-block"><h4 class="assistant-block-title">Groq</h4>' +
