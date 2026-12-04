@@ -242,6 +242,9 @@
   .assistant-notice-title.with-icon { display: flex; align-items: center; gap: 8px; }
   .assistant-notice-icon { flex: none; width: 26px; height: 26px; color: var(--accent); }
   .assistant-notice-icon svg { width: 100%; height: 100%; display: block; }
+  .assistant-entry.fresh { animation: assistant-entry-in .22s ease-out both; }
+  @keyframes assistant-entry-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .assistant-entry.fresh { animation: none; } }
   .assistant-notice-detail { margin-top: 2px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
   `;
 
@@ -353,6 +356,8 @@
     sheet.className = "forecast-sheet";
     sheet.hidden = true;
     window.addEventListener("resize", fitAboveCoverPlayer);
+    // Взгляд: значок на обложке смотрит в сторону открытого чата.
+    new MutationObserver(() => document.body.classList.toggle("assistant-open", !sheet.hidden)).observe(sheet, { attributes: true, attributeFilter: ["hidden"] });
     sheet.innerHTML = '<div class="forecast-card assistant-card" role="dialog" aria-label="Ассистент">' +
       '<div class="assistant-head"><div class="assistant-title">' + avatarMarkup(28) + '<h3>Ассистент</h3></div><div class="assistant-head-actions"><button type="button" class="assistant-clear" aria-label="Очистить чат" title="Очистить чат">Очистить чат</button><button type="button" class="assistant-close" aria-label="Закрыть">×</button></div></div>' +
       '<div class="assistant-log" aria-live="polite"></div>' +
@@ -1531,7 +1536,8 @@
 
   // Аватар: один диск с двумя глазами. В занятом состоянии глаза прищурены, под ними три точки.
   function avatarMarkup(px) {
-    return '<svg class="av" width="' + px + '" height="' + px + '" viewBox="0 0 100 100" aria-hidden="true">' +
+    // Сдвиг моргания свой у каждого значка, чтобы они не моргали одновременно.
+    return '<svg class="av" style="--blink:' + (-(Math.random() * 6)).toFixed(2) + 's" width="' + px + '" height="' + px + '" viewBox="0 0 100 100" aria-hidden="true">' +
       '<circle class="av-body" cx="50" cy="50" r="42"/>' +
       '<g class="av-rest"><rect class="av-eye" x="34" y="37" width="10" height="17" rx="5"/><rect class="av-eye" x="56" y="37" width="10" height="17" rx="5"/></g>' +
       '<g class="av-work"><rect class="av-eye" x="34" y="45" width="10" height="4" rx="2"/><rect class="av-eye" x="56" y="45" width="10" height="4" rx="2"/>' +
@@ -1670,14 +1676,29 @@
       card.appendChild(sub);
     }
     row.append(av, card);
-    addEntry(log, [row]);
+    // Новая карточка выезжает снизу: класс снимаем после анимации, чтобы при следующем открытии чата она не повторялась.
+    const entry = addEntry(log, [row]);
+    entry.classList.add("fresh");
+    entry.addEventListener("animationend", () => entry.classList.remove("fresh"), { once: true });
     log.scrollTop = log.scrollHeight;
   }
 
   // Одно уведомление: карточка в чате, а если чат закрыт — счётчик на значке и плашка.
   // sign = { limit, rest }: в плашке лимит выводится знаком, а rest — дистанция текстом; в чате остаётся detail.
   // icon: SVG стрелки или кольца развязки, показывается справа в плашке и перед заголовком в чате.
+  // Значок на обложке реагирует на уведомление: навигация и почта — взгляд вверх к плашке, машина и погода — короткое «нет».
+  function reactAvatar(source) {
+    const av = document.querySelector("#open-assistant .av");
+    if (!av || !document.body.classList.contains("player-expanded")) return;
+    const kind = source === "Машина" || source === "Погода" ? "av-warn" : "av-alert";
+    av.classList.remove("av-warn", "av-alert");
+    void av.getBoundingClientRect();   // перезапуск анимации
+    av.classList.add(kind);
+    av.addEventListener("animationend", () => av.classList.remove(kind), { once: true });
+  }
+
   function notify(source, text, detail, sign, icon) {
+    reactAvatar(source);
     ensureSheet();
     addNotice(source, text, detail || "", icon);
     if (!sheet.hidden) return;   // чат открыт: водитель уже видит
@@ -1746,6 +1767,9 @@
     if (lowLevel("volt", tiggoState.voltage, NOTICE_VOLT_LOW, NOTICE_VOLT_OK)) {
       notify("Машина", "Низкий заряд АКБ", tiggoState.voltage.toFixed(1).replace(".", ",") + " В");
     }
+    // Значки ассистента меняют цвет, пока уровень низкий: топливо — янтарный, АКБ — красный (важнее).
+    document.body.classList.toggle("av-low-fuel", !!noticeLevel.fuel);
+    document.body.classList.toggle("av-low-volt", !!noticeLevel.volt);
   }
 
   // Погода из карточки лаунчера: осадки (дождь, снег, гроза) и заморозки (0 °C и ниже). Первое значение только запоминаем.

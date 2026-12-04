@@ -1904,8 +1904,10 @@ body.hw-edit .hw-rule-tag { display: block; }
 body.player-expanded #assistant-cover { display: block; position: fixed; top: 52px; left: 20px; z-index: 70; width: 64px; height: 64px; pointer-events: none; }
 body.player-expanded #assistant-cover.has-pill { width: 400px; filter: url(#assistant-goo-filter); }
 body.player-expanded #open-assistant { display: flex; position: absolute; top: 0; left: 0; pointer-events: auto; width: 64px; height: 64px; padding: 0; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .2); cursor: pointer; }
-.assistant-pill { display: none; position: absolute; top: 8px; left: 30px; width: 370px; height: 48px; box-sizing: border-box; padding: 0 18px 0 84px; border-radius: 24px; background: var(--surface); flex-direction: column; justify-content: center; overflow: hidden; pointer-events: auto; cursor: pointer; }
-#assistant-cover.has-pill .assistant-pill { display: flex; }
+.assistant-pill { display: flex; opacity: 0; visibility: hidden; transform: translateX(-28px); transition: opacity .25s ease, transform .25s ease, visibility 0s linear .25s; position: absolute; top: 8px; left: 30px; width: 370px; height: 48px; box-sizing: border-box; padding: 0 18px 0 84px; border-radius: 24px; background: var(--surface); flex-direction: column; justify-content: center; overflow: hidden; pointer-events: auto; cursor: pointer; }
+/* Плашка выезжает из значка и уезжает обратно (прозрачность и сдвиг, без смены display). */
+#assistant-cover.has-pill .assistant-pill { opacity: 1; visibility: visible; transform: none; transition: opacity .25s ease, transform .25s ease, visibility 0s; }
+@media (prefers-reduced-motion: reduce) { .assistant-pill, #assistant-cover.has-pill .assistant-pill { transition: none; } }
 .assistant-pill b { font-size: 15px; font-weight: 600; white-space: nowrap; }
 .assistant-pill small { margin-top: 2px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Ограничение скорости в плашке: знак как на приборной панели, справа; текст уступает ему место. */
@@ -1932,6 +1934,23 @@ body.player-expanded #assistant-badge.on { display: block; }
 :root:not([data-theme="light"]) .av-eye, :root:not([data-theme="light"]) .av-dots circle { fill: #0a1220; }
 .av:not(.av-busy) .av-work { display: none; }
 .av-busy .av-rest { display: none; }
+/* Ассистент «живой»: моргание (у каждого значка свой сдвиг по времени), взгляд в сторону чата, реакция на уведомления, дыхание в шапке чата. */
+.av .av-rest .av-eye { transform-box: fill-box; transform-origin: center; animation: av-blink 6s infinite; animation-delay: var(--blink, 0s); }
+@keyframes av-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.av-alert .av-rest { animation: av-glance 1.6s ease-in-out 1; }
+@keyframes av-glance { 0%, 100% { transform: translateY(0); } 25%, 75% { transform: translateY(-10px); } }
+.av-warn { animation: av-shake .5s ease-in-out 2; }
+@keyframes av-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+body.assistant-open #open-assistant .av-rest { transform: translateX(8px); transition: transform .3s ease; }
+.av-body { transition: fill .4s ease; }
+body.av-low-fuel .av-body { fill: #ffb547; }
+body.av-low-volt .av-body { fill: #ff5a5a; }
+.assistant-title .av .av-body { transform-box: fill-box; transform-origin: center; animation: av-breathe 4s ease-in-out infinite; }
+@keyframes av-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) {
+  .av .av-rest .av-eye, .av-alert .av-rest, .av-warn, .assistant-title .av .av-body { animation: none; }
+  body.assistant-open #open-assistant .av-rest { transform: none; }
+}
 
 /* Apps card (home-apps.js): four icon-only app slots, a fourth column to the right of the expanded media player (cover mode).
    It takes the size and glass of the clock and weather cards, which the cover row sets above. */
