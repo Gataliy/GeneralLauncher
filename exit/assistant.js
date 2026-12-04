@@ -239,6 +239,9 @@
   .assistant-notice-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
   .assistant-notice-time { margin-left: auto; }
   .assistant-notice-title { margin-top: 4px; font-size: 16px; font-weight: 600; }
+  .assistant-notice-title.with-icon { display: flex; align-items: center; gap: 8px; }
+  .assistant-notice-icon { flex: none; width: 26px; height: 26px; color: var(--accent); }
+  .assistant-notice-icon svg { width: 100%; height: 100%; display: block; }
   .assistant-notice-detail { margin-top: 2px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
   `;
 
@@ -1593,24 +1596,29 @@
   }
 
   // Плашка рядом со значком: только в режиме обложки и ненадолго. Ограничение скорости показываем знаком справа, а не текстом.
-  function showPill(text, detail, limit) {
+  function showPill(text, detail, limit, icon) {
     const cover = document.getElementById("assistant-cover");
     if (!cover || !document.body.classList.contains("player-expanded")) return;
     const pill = cover.querySelector(".assistant-pill");
     const sign = pill.querySelector(".assistant-pill-sign");
+    const turn = pill.querySelector(".assistant-pill-turn");
     const value = Math.round(Number(limit));
     const signed = Number.isFinite(value) && value > 0;
-    pill.classList.toggle("with-sign", signed);
+    const arrow = typeof icon === "string" && icon.length > 0;
+    pill.classList.toggle("with-sign", signed || arrow);
     sign.hidden = !signed;
     if (signed) sign.querySelector("strong").textContent = String(value);
-    pill.querySelector("small").textContent = detail ? text + ": " + detail : text;
+    turn.hidden = !arrow;
+    turn.innerHTML = arrow ? icon : "";   // SVG из turn-icons.js, не из текста навигатора
+    // С иконкой поворота название манёвра уже видно стрелкой, в плашке остаются расстояние и улица.
+    pill.querySelector("small").textContent = arrow && detail ? detail : (detail ? text + ": " + detail : text);
     cover.classList.add("has-pill");
     clearTimeout(pillTimer);
     pillTimer = setTimeout(() => cover.classList.remove("has-pill"), NOTICE_PILL_MS);
   }
 
   // Карточка в чате: источник и время сверху, заголовок и подробность ниже. Текст только через textContent.
-  function addNotice(source, text, detail) {
+  function addNotice(source, text, detail, icon) {
     ensureSheet();
     const log = sheet.querySelector(".assistant-log");
     const row = document.createElement("div");
@@ -1630,7 +1638,14 @@
     head.append(who, when);
     const title = document.createElement("div");
     title.className = "assistant-notice-title";
-    title.textContent = text;
+    if (typeof icon === "string" && icon.length > 0) {
+      title.classList.add("with-icon");
+      const mark = document.createElement("span");
+      mark.className = "assistant-notice-icon";
+      mark.innerHTML = icon.replace(/>\s+</g, "><");   // SVG из turn-icons.js, без пробелов между элементами
+      title.appendChild(mark);
+    }
+    title.appendChild(document.createTextNode(text));
     card.append(head, title);
     if (detail) {
       const sub = document.createElement("div");
@@ -1645,14 +1660,15 @@
 
   // Одно уведомление: карточка в чате, а если чат закрыт — счётчик на значке и плашка.
   // sign = { limit, rest }: в плашке лимит выводится знаком, а rest — дистанция текстом; в чате остаётся detail.
-  function notify(source, text, detail, sign) {
+  // icon: SVG стрелки или кольца развязки, показывается справа в плашке и перед заголовком в чате.
+  function notify(source, text, detail, sign, icon) {
     ensureSheet();
-    addNotice(source, text, detail || "");
+    addNotice(source, text, detail || "", icon);
     if (!sheet.hidden) return;   // чат открыт: водитель уже видит
     unread += 1;
     updateBadge();
-    if (sign) showPill(text, sign.rest || "", sign.limit);
-    else showPill(text, detail || "", null);
+    if (sign) showPill(text, sign.rest || "", sign.limit, icon);
+    else showPill(text, detail || "", null, icon);
   }
 
   function carIsOpen(value) {
@@ -1823,7 +1839,8 @@
     if (key === noticeTurnKey) return;
     noticeTurnKey = key;
     const detail = "через " + navDistText(route.turnDist) + (route.nextRoad ? " · " + route.nextRoad : "");
-    notify("Навигация", turn.charAt(0).toUpperCase() + turn.slice(1), detail);
+    const arrow = typeof TG_TURN_SVG !== "undefined" ? TG_TURN_SVG[route.turnType] : null;
+    notify("Навигация", turn.charAt(0).toUpperCase() + turn.slice(1), detail, null, arrow || null);
   }
 
   // Новые письма — по id из списка Google-хаба. Первый список запоминаем без уведомлений; письма из «Отправленных» не сообщаем.
@@ -1987,7 +2004,7 @@
     cover.id = "assistant-cover";
     const pill = document.createElement("div");
     pill.className = "assistant-pill";
-    pill.innerHTML = "<b>Ассистент</b><small></small><span class=\"assistant-pill-sign\" hidden><strong></strong></span>";
+    pill.innerHTML = "<b>Ассистент</b><small></small><span class=\"assistant-pill-sign\" hidden><strong></strong></span><span class=\"assistant-pill-turn\" hidden></span>";
     pill.addEventListener("click", () => window.openAssistantChat());
     const button = document.createElement("button");
     button.type = "button";
