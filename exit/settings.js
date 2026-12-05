@@ -58,15 +58,6 @@
   }
   applyLook();
 
-  // Theme preview drawn with inline styles, so it does not depend on the stylesheet (it shows the same on every head unit).
-  function themePreview(v) {
-    const frame = "position:relative;display:block;width:100%;height:84px;overflow:hidden;border-radius:10px;";
-    const box = (top, width, color) => `<i style="position:absolute;left:8px;top:${top};width:${width};height:36%;border-radius:8px;background:${color};"></i>`;
-    const plate = (bg, color) => `<span class="look-prev" style="${frame}background:${bg};">${box("8px", "55%", color)}${box("auto", "40%", color).replace("top:auto;", "bottom:8px;")}</span>`;
-    if (v === "light") return plate("#f2f5f9", "#ffffff");
-    if (v === "dark") return plate("#0a1220", "#1c2b48");
-    return `<span class="look-prev" style="${frame}background:linear-gradient(90deg,#0a1220 50%,#f2f5f9 50%);">${box("8px", "36%", "#3a4a63")}${box("auto", "28%", "#8a97a8").replace("top:auto;", "bottom:8px;")}</span>`;
-  }
   function renderLook() {
     const current = themeChoice();
     const options = [["auto", "Как в машине"], ["light", "Светлая"], ["dark", "Тёмная"]];
@@ -74,7 +65,7 @@
       <div class="set-block">
         <h4 class="set-block-title">Тема</h4>
         <p class="set-block-note">Тема по умолчанию берётся из машины. Выберите вручную, если машина присылает не то.</p>
-        <div class="set-line stack"><div class="look-cards">${options.map(([v, t]) => `<button type="button" data-theme="${v}" class="look-card look-${v}${current === v ? " on" : ""}">${themePreview(v)}<span class="look-name">${t}</span><span class="look-radio"></span></button>`).join("")}</div></div>
+        <div class="set-line stack"><div class="set-subtabs">${options.map(([v, t]) => `<button type="button" data-theme="${v}" class="${current === v ? "active" : ""}" aria-pressed="${current === v}">${t}</button>`).join("")}</div></div>
       </div>
       <div class="set-block">
         <h4 class="set-block-title">Карточки и цвет</h4>
@@ -144,7 +135,7 @@
     body.innerHTML = `
       <div class="set-block">
         <h4 class="set-block-title">Фон</h4>
-        <div class="set-line stack"><div class="wall-tabs">${sources.map(([v, t]) => `<button type="button" data-source="${v}" class="${source === v ? "active" : ""}" aria-pressed="${source === v}">${t}</button>`).join("")}</div></div>
+        <div class="set-line stack"><div class="set-subtabs">${sources.map(([v, t]) => `<button type="button" data-source="${v}" class="${source === v ? "active" : ""}" aria-pressed="${source === v}">${t}</button>`).join("")}</div></div>
         ${details}
       </div>
       <div class="set-block">
