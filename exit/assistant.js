@@ -194,7 +194,7 @@
   .assistant-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .assistant-close { width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--surface-soft); color: var(--text); font-size: 26px; cursor: pointer; }
   .assistant-head-actions { display: flex; align-items: center; gap: 8px; flex: none; }
-  .assistant-clear { min-height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: var(--surface-soft); color: var(--text); font: inherit; font-size: 16px; cursor: pointer; }
+  .assistant-clear { flex: none; min-height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: var(--surface-soft); color: var(--text); font: inherit; font-size: 16px; cursor: pointer; }
   .assistant-log { flex: 1 1 auto; min-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px; }
   .assistant-msg { margin: 0; max-width: 85%; padding: 10px 14px; border-radius: 24px; font-size: 17px; line-height: 1.35; white-space: pre-wrap; word-break: break-word; }
   .assistant-msg.user { align-self: flex-end; background: rgba(111, 195, 250, .18); }
@@ -229,6 +229,8 @@
   :root[data-theme="light"] .assistant-del { color: #b03a2e; }
   .assistant-note { margin: 0; min-height: 18px; color: var(--muted); font-size: 14px; }
   .assistant-notice-row { display: flex; align-items: flex-start; gap: 8px; max-width: 88%; align-self: flex-start; }
+  .assistant-notice-row.wide { width: 100%; max-width: 100%; }
+  .assistant-notice-row.wide .assistant-notice { flex: 1 1 auto; }
   .assistant-notice-av { width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--surface-soft); border: 1px solid var(--line); display: grid; place-items: center; }
   .assistant-notice { box-sizing: border-box; min-width: 0; padding: 10px 14px; border-radius: 24px; background: var(--surface-soft); border: 1px solid var(--line); }
   .assistant-notice-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
@@ -390,7 +392,7 @@
     // Взгляд: значок на обложке смотрит в сторону открытого чата.
     new MutationObserver(() => document.body.classList.toggle("assistant-open", !sheet.hidden)).observe(sheet, { attributes: true, attributeFilter: ["hidden"] });
     sheet.innerHTML = '<div class="forecast-card assistant-card" role="dialog" aria-label="Ассистент">' +
-      '<div class="assistant-head"><div class="assistant-title">' + avatarMarkup(28) + '<h3>Ассистент</h3></div><div class="assistant-head-actions"><button type="button" class="assistant-clear" aria-label="Очистить чат" title="Очистить чат">Очистить чат</button><button type="button" class="assistant-close" aria-label="Закрыть">×</button></div></div>' +
+      '<div class="assistant-head"><div class="assistant-title">' + avatarMarkup(28) + '<h3>Ассистент</h3></div><div class="assistant-head-actions"><button type="button" class="assistant-close" aria-label="Закрыть">×</button></div></div>' +
       '<div class="assistant-log" aria-live="polite"></div>' +
       '<div class="assistant-confirm" hidden><p class="assistant-confirm-text"></p>' +
       '<div class="assistant-confirm-actions"><button type="button" data-act="yes">Да</button><button type="button" data-act="no">Нет</button></div></div>' +
@@ -398,7 +400,7 @@
       '<button type="button" class="assistant-mic" aria-label="Голосовой ввод" title="Голосовой ввод" aria-pressed="false">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></button>' +
       '<button type="submit" class="assistant-send" aria-label="Отправить" title="Отправить">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg></button></form>' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg></button><button type="button" class="assistant-clear" aria-label="Очистить чат" title="Очистить чат">Очистить чат</button></form>' +
       '<p class="assistant-note"></p></div>';
     sheet.querySelector(".assistant-close").addEventListener("click", () => { stopListening(); sheet.hidden = true; });
     sheet.querySelector(".assistant-clear").addEventListener("click", clearChat);
@@ -1758,11 +1760,13 @@
   }
 
   // Карточка в чате: источник и время сверху, заголовок и подробность ниже. Текст только через textContent.
-  function addNotice(source, text, detail, icon) {
+  // wide: карточка на всю ширину чата (уведомления навигации).
+  function addNotice(source, text, detail, icon, wide) {
     ensureSheet();
     const log = sheet.querySelector(".assistant-log");
     const row = document.createElement("div");
     row.className = "assistant-notice-row";
+    if (wide) row.classList.add("wide");
     const av = document.createElement("span");
     av.className = "assistant-notice-av";
     av.innerHTML = avatarMarkup(26);
@@ -1818,7 +1822,7 @@
   function notify(source, text, detail, sign, icon) {
     reactAvatar(source);
     ensureSheet();
-    addNotice(source, text, detail || "", icon);
+    addNotice(source, text, detail || "", icon, source === "Навигация");   // все уведомления навигации (камеры, радар, повороты) — на всю ширину чата
     if (!sheet.hidden) return;   // чат открыт: водитель уже видит
     unread += 1;
     updateBadge();
