@@ -128,13 +128,6 @@
     const source = wallpaperSource();
     const servers = enabledServerIds();
     const sources = [["online", "Из сети"], ["local", "Свои файлы"], ["black", "Чёрный"]];
-    // Real pictures: the wallpaper now on screen for "Из сети" (a bundled one until a wallpaper loads), the first bundled picture for "Свои файлы", a black-and-white bundled picture for "Чёрный".
-    const sourcePreview = v => {
-      if (v === "black") return `<img class="bw-cycle" src="${escapeHtml(LOCAL_WALLPAPERS[bwIndex % LOCAL_WALLPAPERS.length])}" alt="">`;
-      const pick = localPickIndex();
-      const url = v === "online" ? (currentWallpaperUrl() || LOCAL_WALLPAPERS[1] || "") : (LOCAL_WALLPAPERS[pick >= 0 ? pick : 0] || "");
-      return url ? `<img src="${escapeHtml(url)}" alt="">` : "<i></i><i></i>";
-    };
     let details = "";
     if (source === "online") {
       details = `
@@ -151,7 +144,7 @@
     body.innerHTML = `
       <div class="set-block">
         <h4 class="set-block-title">Фон</h4>
-        <div class="set-line stack"><div class="look-cards">${sources.map(([v, t]) => `<button type="button" data-source="${v}" class="look-card look-src-${v}${source === v ? " on" : ""}"><span class="look-prev">${sourcePreview(v)}</span><span class="look-name">${t}</span><span class="look-radio"></span></button>`).join("")}</div></div>
+        <div class="set-line stack"><div class="wall-tabs">${sources.map(([v, t]) => `<button type="button" data-source="${v}" class="${source === v ? "active" : ""}" aria-pressed="${source === v}">${t}</button>`).join("")}</div></div>
         ${details}
       </div>
       <div class="set-block">
@@ -181,11 +174,6 @@
       }
     })));
     body.querySelectorAll("[data-source]").forEach(button => button.addEventListener("click", () => {
-      if (button.dataset.source === "black" && source === "black") {
-        bwIndex = (bwIndex + 1) % LOCAL_WALLPAPERS.length;
-        render();
-        return;
-      }
       if (button.dataset.source === "local" && source === "local") {
         localOpen = !localOpen;
         render();
@@ -224,10 +212,7 @@
     if (clear) clear.addEventListener("click", () => { saveWallpaperFavorites([]); render(); });
   }
 
-  // Pictures for the "Чёрный" card: all bundled ones, shown grey, changing every few seconds.
-  // Pictures for the black card: all bundled ones, shown grey. A tap on the card when it is already chosen moves to the next one.
-  let bwIndex = 0;
-  // "Свои файлы": the grid of all own pictures opens on the second tap of the card.
+  // "Свои файлы": the grid of all own pictures opens on the second tap of the tab.
   let localOpen = false;
   // Small pictures for the widgets in the Cards tab: the same glyph each widget shows on the home screen.
   const SVG_OPEN = '<svg viewBox="0 0 24 24" aria-hidden="true">';

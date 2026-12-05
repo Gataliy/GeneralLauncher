@@ -683,6 +683,10 @@ body.hw-edit .hw-hide { display: block; }
 .set-tabs { display: flex; gap: 10px; margin: 16px 0; }
 .set-tabs button { padding: 10px 16px; border-radius: 999px; border: 1px solid #ffffff22; background: transparent; color: #aab6c6; font-size: 15px; }
 .set-tabs button.active { background: rgba(111, 195, 250, .16); color: #fff; border-color: #6fc3fa; }
+/* Источники фона: вкладки того же вида, что и вкладки окна настроек */
+.wall-tabs { display: flex; gap: 10px; flex-wrap: wrap; }
+.wall-tabs button { padding: 10px 16px; border-radius: 999px; border: 1px solid #ffffff22; background: transparent; color: #aab6c6; font-size: 15px; }
+.wall-tabs button.active { background: rgba(111, 195, 250, .16); color: #fff; border-color: #6fc3fa; }
 /* Окно «Настройки»: один вид для всех вкладок. Блок — рамка с заголовком; строка — название и пояснение слева, управление справа; строки разделяет линия. Цвета — из переменных темы, поэтому светлой и тёмной теме отдельные правила не нужны. */
 .set-sheet { --set-btn: rgba(2, 6, 12, .94); --set-on: rgba(111, 195, 250, .18); --set-track: rgba(150, 190, 240, .32); --set-primary: #2f6fb4; --set-danger: #ff8a9a; }
 :root[data-theme="light"] .set-sheet { --set-btn: rgba(255, 255, 255, .8); --set-on: rgba(47, 111, 209, .12); --set-track: rgba(27, 38, 64, .22); --set-danger: #c2394f; }
@@ -854,6 +858,8 @@ body.player-expanded .hero-bottom.in-stage { height: auto; }
 :root[data-theme="light"] .set-close { background: #ffffff; color: #1b2640; border: 1px solid #d5dbe5; }
 :root[data-theme="light"] .set-tabs button { background: #ffffff; color: #5f6f88; border-color: #d5dbe5; }
 :root[data-theme="light"] .set-tabs button.active { background: rgba(47, 111, 209, .12); color: #1b2640; border-color: #2f6fd1; }
+:root[data-theme="light"] .wall-tabs button { background: #ffffff; color: #5f6f88; border-color: #d5dbe5; }
+:root[data-theme="light"] .wall-tabs button.active { background: rgba(47, 111, 209, .12); color: #1b2640; border-color: #2f6fd1; }
 /* Развёрнутый плеер: часы и погода той же высоты, что и плеер. */
 body.player-expanded .hero-bottom.in-stage > .hero-clock, body.player-expanded .hero-bottom.in-stage > #weather-widget { align-self: stretch; height: auto !important; min-height: 0 !important; }
 
