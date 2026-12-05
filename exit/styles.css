@@ -79,9 +79,14 @@ body.player-expanded .player-widget.expanded .source-controls { grid-column: 3; 
 .actions-title-row { width: 100%; display: flex; justify-content: center; align-items: center; min-width: 0; position: relative; z-index: 6; }
 .page-controls { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .page-tabs, .add-slot-button { flex: 0 0 auto; }
-.page-tabs { display: flex; gap: 8px; margin: 0 0 3px; }
+.page-tabs { display: flex; gap: 8px; margin: 0 0 3px; position: relative; z-index: 0; }
 .page-tabs button { padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap; }
-.page-tabs button.active { border-color: var(--accent); background: rgba(216, 255, 69, .13); color: var(--text); }
+.page-tabs button.active { position: relative; z-index: 1; border-color: transparent; background: transparent; color: var(--text); }
+/* Пилюля активной страницы: едет под текстом кнопки; передний край быстрее заднего */
+.tabs-glide { position: absolute; top: 0; left: 0; right: 0; box-sizing: border-box; border: 1px solid var(--accent); border-radius: 999px; background: rgba(216, 255, 69, .13); pointer-events: none; }
+.tabs-glide.is-ready[data-dir="right"] { transition: right 360ms cubic-bezier(.33, 1, .68, 1), left 560ms 40ms cubic-bezier(.65, 0, .35, 1); }
+.tabs-glide.is-ready[data-dir="left"] { transition: left 360ms cubic-bezier(.33, 1, .68, 1), right 560ms 40ms cubic-bezier(.65, 0, .35, 1); }
+@media (prefers-reduced-motion: reduce) { .tabs-glide.is-ready[data-dir] { transition: none; } }
 .action-slots { display: grid; grid-auto-flow: column; grid-auto-columns: 190px; justify-content: safe center; gap: 15px; overflow-x: auto; padding: 2px 1px 5px; scrollbar-width: none; }
 .action-slots::-webkit-scrollbar { display: none; }
 .action-slot { min-width: 190px; width: 190px; height: 171px; border: 1px solid var(--line); border-radius: 26px; padding: 18px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; position: relative; overflow: hidden; background: rgba(11, 22, 39, .92); backdrop-filter: blur(18px); box-shadow: 0 10px 28px rgba(0, 0, 0, .22); cursor: pointer; text-align: left; user-select: none; touch-action: manipulation; transition: transform .13s ease, border-color .18s ease, background .18s ease; }
@@ -258,7 +263,8 @@ body.player-expanded .player-widget.expanded .source-controls { grid-column: 3; 
 :root[data-theme="light"] .sheet-backdrop { background: rgba(20, 24, 30, .4); }
 :root[data-theme="light"] .search-field { background: #ffffff; }
 :root[data-theme="light"] .toast { background: rgba(255, 255, 255, .97); box-shadow: 0 14px 40px rgba(0, 0, 0, .18); }
-:root[data-theme="light"] .page-tabs button.active, :root[data-theme="light"] .picker-tabs button.active { background: rgba(47, 111, 209, .12); }
+:root[data-theme="light"] .tabs-glide { background: rgba(47, 111, 209, .12); }
+:root[data-theme="light"] .picker-tabs button.active { background: rgba(47, 111, 209, .12); }
 :root[data-theme="light"] .action-slot, :root[data-theme="light"] .app-tile, :root[data-theme="light"] .picker-item { box-shadow: 0 6px 18px rgba(27, 38, 64, .09); }
 /* Light theme: clock card matches the weather and player cards; play button uses the accent. */
 :root[data-theme="light"] .hero-clock { background: rgba(255, 255, 255, .84); border-color: var(--line); color: var(--text); box-shadow: 0 18px 50px rgba(27, 38, 64, .12); }

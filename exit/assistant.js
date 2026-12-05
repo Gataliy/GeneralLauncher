@@ -213,6 +213,9 @@
   .assistant-mic { border: 1px solid var(--line); background: var(--surface-soft); color: var(--text); }
   .assistant-mic.listening { border-color: transparent; background: var(--accent); color: #0b1620; animation: assistant-mic-pulse 1.2s ease-in-out infinite; }
   .assistant-send svg, .assistant-mic svg { width: 24px; height: 24px; }
+  .assistant-send.is-sent svg { animation: assistant-send-fly 560ms ease-in-out; }
+  @keyframes assistant-send-fly { 0% { transform: none; opacity: 1; } 40% { transform: translate(14px, -14px) rotate(-12deg); opacity: 0; } 41% { transform: translate(-14px, 14px) rotate(-12deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .assistant-send.is-sent svg { animation: none; } }
   .assistant-mic[hidden] { display: none; }
   @keyframes assistant-mic-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(111, 195, 250, .55); } 50% { box-shadow: 0 0 0 10px rgba(111, 195, 250, 0); } }
   .assistant-time { margin: -4px 6px 0; font-size: 12px; color: var(--muted); }
@@ -409,6 +412,11 @@
       const text = input.value.trim();
       if (!text || busy) return;
       input.value = "";
+      // Самолётик вылетает из кнопки только при реальной отправке; повтор запускаем заново.
+      const send = sheet.querySelector(".assistant-send");
+      send.classList.remove("is-sent");
+      void send.offsetWidth;
+      send.classList.add("is-sent");
       if (TASK_COMMAND.test(text)) addTaskFromChat(text);
       else ask(text);
     });

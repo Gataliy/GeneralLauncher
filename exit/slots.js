@@ -250,6 +250,47 @@ function renderPage() {
 
 function renderPageTabs() {
   document.querySelectorAll("[data-page]").forEach(button => button.classList.toggle("active", button.dataset.page === state.page));
+  placePageGlide();
+}
+
+// Пилюля активной страницы: её положение берётся по кнопке, поэтому в покое она совпадает с ней.
+// Переходы (передний край быстрее заднего) заданы в styles.css через data-dir.
+function placePageGlide() {
+  const tabs = document.querySelector(".page-tabs");
+  if (!tabs) return;
+  let glide = tabs.querySelector(".tabs-glide");
+  if (!glide) {
+    glide = document.createElement("span");
+    glide.className = "tabs-glide";
+    glide.setAttribute("aria-hidden", "true");
+    tabs.prepend(glide);
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(() => placePageGlide());
+      observer.observe(tabs);
+      tabs.querySelectorAll("[data-page]").forEach(button => observer.observe(button));
+    }
+  }
+  const active = tabs.querySelector("[data-page].active");
+  const tabsRect = tabs.getBoundingClientRect();
+  if (!active || !tabsRect.width) {
+    glide.hidden = true;
+    glide.classList.remove("is-ready");
+    return;
+  }
+  // Двигаем только когда пилюля уже стояла на месте и видна; первое появление и возврат из скрытого состояния без перехода.
+  const animate = glide.classList.contains("is-ready");
+  glide.hidden = false;
+  const rect = active.getBoundingClientRect();
+  const left = rect.left - tabsRect.left;
+  if (animate) glide.dataset.dir = left > parseFloat(glide.style.left) ? "right" : "left";
+  glide.style.top = `${rect.top - tabsRect.top}px`;
+  glide.style.height = `${rect.height}px`;
+  glide.style.left = `${left}px`;
+  glide.style.right = `${tabsRect.width - (rect.right - tabsRect.left)}px`;
+  if (!animate) {
+    void glide.offsetWidth;
+    glide.classList.add("is-ready");
+  }
 }
 
 // Removes empty slots at the end of a page. The slot whose picker is open is kept. Returns true when something was removed.
