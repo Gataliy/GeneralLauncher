@@ -634,7 +634,7 @@ body.hw-edit .hw-card { outline: 2px dashed #ffd84a; outline-offset: 4px; cursor
 .scr-item.fixed { color: var(--muted); display: flex; align-items: center; }
 .scr-seg, .scr-step { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .scr-seg button, .scr-step button, .scr-line > button { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
-.scr-seg button.on, .scr-line > button.on { background: var(--accent-soft, rgba(111, 195, 250, .14)); border-color: var(--accent); font-weight: 600; }
+.set-body .scr-seg button.on, .set-body .scr-line > button.on { background: #d9e9fd; color: #202e40; border-color: #d9e9fd; font-weight: 600; }
 .scr-seg button:disabled { opacity: .4; }
 .scr-step b { min-width: 84px; text-align: center; font-size: 17px; }
 /* Default placement of the strip row (the same as the editor default): calendar at columns 1-8, visualizer at 9-20, 80 px high, under the rows at 146 px. */
@@ -680,7 +680,7 @@ body.hw-edit .hw-hide { display: block; }
 .set-head { display: flex; align-items: center; justify-content: space-between; }
 .set-head h2 { margin: 0; font-size: 26px; font-weight: 600; }
 .set-close { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #ffffff10; color: #cfd8e3; font-size: 26px; }
-.set-tabs { display: flex; flex: none; gap: 10px; margin: 16px 0; overflow-x: auto; }
+.set-tabs { display: flex; flex: none; flex-wrap: wrap; gap: 8px 10px; margin: 16px 0; }
 .set-tabs button { flex: none; padding: 10px 16px; border-radius: 999px; border: 1px solid #ffffff22; background: transparent; color: #aab6c6; font-size: 15px; white-space: nowrap; }
 .set-tabs button.active { background: rgba(111, 195, 250, .16); color: #fff; border-color: #6fc3fa; }
 /* Вкладки внутри раздела окна настроек (источники фона, тема): того же вида, что и вкладки окна настроек */
@@ -860,6 +860,7 @@ body.player-expanded .hero-bottom.in-stage { height: auto; }
 :root[data-theme="light"] .set-tabs button.active { background: rgba(47, 111, 209, .12); color: #1b2640; border-color: #2f6fd1; }
 :root[data-theme="light"] .set-subtabs button { background: #ffffff; color: #5f6f88; border-color: #d5dbe5; }
 :root[data-theme="light"] .set-subtabs button.active { background: rgba(47, 111, 209, .12); color: #1b2640; border-color: #2f6fd1; }
+:root[data-theme="light"] .scr-seg button.on, :root[data-theme="light"] .scr-line > button.on { background: #2f6fd1; color: #ffffff; border-color: #2f6fd1; }
 /* Развёрнутый плеер: часы и погода той же высоты, что и плеер. */
 body.player-expanded .hero-bottom.in-stage > .hero-clock, body.player-expanded .hero-bottom.in-stage > #weather-widget { align-self: stretch; height: auto !important; min-height: 0 !important; }
 
