@@ -157,6 +157,6 @@
     });
   }
 
-  window.homeApps = { render, get: () => apps.map(entry => (entry ? { ...entry } : null)) };
+  window.homeApps = { render, openMenu, get: () => apps.map(entry => (entry ? { ...entry } : null)) };
   render();
 })();

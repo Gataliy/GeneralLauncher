@@ -235,8 +235,10 @@ function bindPlayerTap() {
 
 // Круговое меню в режиме обложки: кнопка справа сверху, напротив значка ассистента. По нажатию раскрывает дугой
 // четыре слота карточки приложений. Пункт нажимает свой слот, поэтому запуск и выбор приложения работают как в карточке.
+// Долгое нажатие на пункт открывает то же меню «Заменить / Удалить», что и в карточке.
 const RADIAL_RADIUS = 150;
 const RADIAL_ANGLES = [90, 120, 150, 180]; // градусы от кнопки: 90 — вниз, 180 — влево
+const RADIAL_HOLD_MS = 500;
 
 function bindRadialMenu() {
   const button = document.createElement("button");
@@ -270,7 +272,31 @@ function bindRadialMenu() {
       el.style.top = `${cy}px`;
       el.style.setProperty("--dx", `${Math.round(RADIAL_RADIUS * Math.cos(a))}px`);
       el.style.setProperty("--dy", `${Math.round(RADIAL_RADIUS * Math.sin(a))}px`);
+      // Долгое нажатие: меню открываем, пока пункт ещё стоит на дуге (от него берётся положение), и только потом закрываем круг.
+      let timer = null;
+      let held = false;
+      let startX = 0;
+      let startY = 0;
+      const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+      el.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
+        held = false;
+        startX = event.clientX;
+        startY = event.clientY;
+        cancel();
+        timer = setTimeout(() => {
+          timer = null;
+          held = true;
+          if (window.homeApps) window.homeApps.openMenu(Number(slot.dataset.i), el);
+          setRadial(false);
+        }, RADIAL_HOLD_MS);
+      });
+      el.addEventListener("pointermove", event => {
+        if (Math.abs(event.clientX - startX) > 12 || Math.abs(event.clientY - startY) > 12) cancel();
+      });
+      ["pointerup", "pointerleave", "pointercancel"].forEach(type => el.addEventListener(type, cancel));
       el.addEventListener("click", () => {
+        if (held) { held = false; return; }
         setRadial(false);
         slot.click();
       });
