@@ -212,7 +212,7 @@ function ensureCalendarSheet() {
     '<div class="calendar-tasks-head"><span class="calendar-tasks-title">Задачи</span>' +
     '<select id="calendar-task-list" class="calendar-task-list" aria-label="Список задач"></select></div>' +
     '<form class="calendar-task-form" id="calendar-task-form">' +
-    '<input id="calendar-task-input" type="text" maxlength="200" placeholder="Новая задача" autocomplete="off">' +
+    '<input id="calendar-task-input" type="text" maxlength="200" aria-label="Название задачи" placeholder="Новая задача" autocomplete="off">' +
     '<button type="submit" class="calendar-task-add" id="calendar-task-add">Добавить</button></form>' +
     '<p class="calendar-error" id="calendar-task-error" aria-live="polite"></p>' +
     '<div class="calendar-task-rows" id="calendar-task-rows"></div></section>' +
@@ -365,7 +365,7 @@ function renderEventsBlock() {
   if (calForm) {
     return header + rows + empty +
       '<div class="calendar-form">' +
-      '<input id="event-title" type="text" maxlength="120" placeholder="Название события" autocomplete="off">' +
+      '<input id="event-title" type="text" maxlength="120" aria-label="Название события" placeholder="Название события" autocomplete="off">' +
       '<div class="calendar-times"><label>Начало <input id="event-start" type="time" value="10:00"></label>' +
       '<label>Конец <input id="event-end" type="time"></label></div>' +
       '<p class="calendar-error" id="event-error"></p>' +

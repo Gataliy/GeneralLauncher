@@ -123,7 +123,7 @@
     if (source === "online") {
       details = `
         <div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Серверы</span><small>Используются по очереди. Выключенные не запрашиваются</small></span><div class="set-row">${WALLPAPER_SERVER_IDS.map(server => `<button type="button" data-server="${server.id}" class="${servers.includes(server.id) ? "on" : ""}">${server.name}</button>`).join("")}</div></div>
-        <div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Свой сервер</span><small>Адрес картинки, где {w} и {h} заменяются размером экрана. Пусто — не использовать</small></span><div class="set-row set-custom"><input type="url" id="wall-custom" placeholder="https://..." value="${escapeHtml(customServerUrl())}"><button type="button" data-act="custom-save">Сохранить</button></div></div>`;
+        <div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Свой сервер</span><small>Адрес картинки, где {w} и {h} заменяются размером экрана. Пусто — не использовать</small></span><div class="set-row set-custom"><input type="url" id="wall-custom" aria-label="Свой сервер картинок" placeholder="https://..." value="${escapeHtml(customServerUrl())}"><button type="button" data-act="custom-save">Сохранить</button></div></div>`;
     } else if (source === "local") {
       const pickedNow = localPickIndex();
       details = localOpen

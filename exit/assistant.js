@@ -396,7 +396,7 @@
       '<div class="assistant-log" aria-live="polite"></div>' +
       '<div class="assistant-confirm" hidden><p class="assistant-confirm-text"></p>' +
       '<div class="assistant-confirm-actions"><button type="button" data-act="yes">Да</button><button type="button" data-act="no">Нет</button></div></div>' +
-      '<form class="assistant-form"><input type="text" class="assistant-input" placeholder="Спросите или «задача: …»" autocomplete="off" maxlength="1000">' +
+      '<form class="assistant-form"><input type="text" class="assistant-input" aria-label="Сообщение ассистенту" placeholder="Спросите или «задача: …»" autocomplete="off" maxlength="1000">' +
       '<button type="button" class="assistant-mic" aria-label="Голосовой ввод" title="Голосовой ввод" aria-pressed="false">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></button>' +
       '<button type="submit" class="assistant-send" aria-label="Отправить" title="Отправить">' +
