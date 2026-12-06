@@ -1402,7 +1402,7 @@
     if (action) sheet.querySelector(".assistant-confirm-text").textContent = action.confirmText;
   }
 
-  // Кнопка «Да» из окна подтверждения: окно сейчас не открывается, все действия выполняются сразу.
+  // Кнопка «Да» из окна подтверждения: выполняет действие, которое ждало ответа.
   async function confirmPending() {
     const action = pending;
     setPending(null);
@@ -1643,7 +1643,9 @@
       const shown = lastSources.length ? parsed.reply + "\n\nИсточники: " + lastSources.join(", ") : parsed.reply;
       addBubble("assistant", shown, turnId);
       const pendingAction = validAction(parsed.action);
-      if (pendingAction) await runAction(pendingAction);
+      // Окна, люк, шторка, багажник и замок из ответа модели сами не выполняются: сначала окно «Да» / «Нет», у всех провайдеров.
+      if (pendingAction && pendingAction.kind === "car") setPending(pendingAction);
+      else if (pendingAction) await runAction(pendingAction);
     } catch (error) {
       console.error("[Generic Launcher] assistant", error);
       addBubble("system", failureText(error));
