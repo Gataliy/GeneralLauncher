@@ -233,6 +233,72 @@ function bindPlayerTap() {
   // Tapping the empty dark area around the player closes it; the controls and the text do not.
 }
 
+// Круговое меню в режиме обложки: кнопка справа сверху, напротив значка ассистента. По нажатию раскрывает дугой
+// четыре слота карточки приложений. Пункт нажимает свой слот, поэтому запуск и выбор приложения работают как в карточке.
+const RADIAL_RADIUS = 150;
+const RADIAL_ANGLES = [90, 120, 150, 180]; // градусы от кнопки: 90 — вниз, 180 — влево
+
+function bindRadialMenu() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.id = "radial-button";
+  button.setAttribute("aria-label", "Приложения");
+  button.setAttribute("aria-expanded", "false");
+  button.title = "Приложения";
+  button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  const menu = document.createElement("div");
+  menu.id = "radial-menu";
+  document.body.append(button, menu);
+
+  // Пункты строим заново при каждом открытии: в карточке может смениться приложение.
+  const buildItems = () => {
+    const slots = [...document.querySelectorAll("#hw-slot-apps .home-app")].slice(0, RADIAL_ANGLES.length);
+    const r = button.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    menu.replaceChildren(...slots.map((slot, i) => {
+      const label = slot.getAttribute("aria-label") || "Приложение";
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "radial-item";
+      el.title = label;
+      el.setAttribute("aria-label", label);
+      el.innerHTML = slot.querySelector(".home-app-icon").innerHTML;
+      el.style.transitionDelay = `${i * 30}ms`;
+      const a = (RADIAL_ANGLES[i] * Math.PI) / 180;
+      el.style.left = `${cx}px`;
+      el.style.top = `${cy}px`;
+      el.style.setProperty("--dx", `${Math.round(RADIAL_RADIUS * Math.cos(a))}px`);
+      el.style.setProperty("--dy", `${Math.round(RADIAL_RADIUS * Math.sin(a))}px`);
+      el.addEventListener("click", () => {
+        setRadial(false);
+        slot.click();
+      });
+      return el;
+    }));
+  };
+
+  const setRadial = open => {
+    if (open) {
+      // Пункты появляются в центре кнопки и разъезжаются по дуге, поэтому сначала ставим их, потом открываем.
+      buildItems();
+      void menu.offsetWidth;
+    }
+    button.classList.toggle("open", open);
+    button.setAttribute("aria-expanded", String(open));
+    menu.classList.toggle("open", open);
+  };
+  button.addEventListener("click", () => setRadial(!button.classList.contains("open")));
+  // Тап мимо кнопки и пунктов закрывает меню.
+  document.addEventListener("pointerdown", event => {
+    if (button.classList.contains("open") && !button.contains(event.target) && !menu.contains(event.target)) setRadial(false);
+  });
+  // Обложка закрылась тапом по обложке — меню тоже закрываем.
+  new MutationObserver(() => {
+    if (!document.body.classList.contains("player-expanded")) setRadial(false);
+  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+}
+
 // Expanded player: track start / end time and a volume slider. The slider uses the media volume (setvol / getvol, 0..100 %)
 // when the bridge provides them; otherwise it steps with the car's own Volume_Up / Volume_Down.
 function formatTrackTime(seconds) {

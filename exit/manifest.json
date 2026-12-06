@@ -1,6 +1,6 @@
 {
   "id": "generic_launcher",
   "name": "Generic Launcher",
-  "version": "1.2.650",
+  "version": "1.2.651",
   "entry": "index.html"
 }

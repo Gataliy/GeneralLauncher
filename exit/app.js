@@ -33,6 +33,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderPageTabs();
   bindAppsDebug();
   bindPlayerTap();
+  bindRadialMenu();
   document.querySelectorAll("[data-media]").forEach(button => button.addEventListener("click", () => runCommand(button.dataset.media, "Команда плеера", button)));
   // Tapping an empty part of the home screen picks a new wallpaper.
   document.querySelector(".dashboard").addEventListener("click", event => {

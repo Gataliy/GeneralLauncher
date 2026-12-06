@@ -1863,6 +1863,17 @@ body.player-expanded #open-assistant { display: flex; position: absolute; top: 0
 /* Плашка выезжает из значка и уезжает обратно (прозрачность и сдвиг, без смены display). */
 #assistant-cover.has-pill .assistant-pill { opacity: 1; visibility: visible; transform: none; transition: opacity .25s ease, transform .25s ease, visibility 0s; }
 @media (prefers-reduced-motion: reduce) { .assistant-pill, #assistant-cover.has-pill .assistant-pill { transition: none; } }
+
+/* Круговое меню напротив ассистента (режим обложки): кнопка справа сверху раскрывает дугой четыре слота приложений (player.js, bindRadialMenu). */
+#radial-button, #radial-menu { display: none; }
+body.player-expanded #radial-button { display: flex; position: fixed; top: 52px; right: 20px; z-index: 72; width: 64px; height: 64px; padding: 0; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: 0 8px 24px rgba(0, 0, 0, .2); cursor: pointer; }
+#radial-button svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; transition: transform .25s ease; }
+#radial-button.open svg { transform: rotate(45deg); }
+body.player-expanded #radial-menu { display: block; position: fixed; inset: 0; z-index: 72; pointer-events: none; }
+#radial-menu .radial-item { position: fixed; width: 64px; height: 64px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); display: flex; align-items: center; justify-content: center; overflow: hidden; font: inherit; font-size: 22px; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); cursor: pointer; pointer-events: none; transform: translate(-50%, -50%) scale(.6); opacity: 0; transition: transform .24s cubic-bezier(.2, .8, .2, 1), opacity .18s ease; }
+#radial-menu .radial-item img { width: 40px; height: 40px; object-fit: contain; }
+#radial-menu.open .radial-item { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { #radial-button svg, #radial-menu .radial-item { transition: none; } }
 .assistant-pill b { font-size: 15px; font-weight: 600; white-space: nowrap; }
 .assistant-pill small { margin-top: 2px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Ограничение скорости в плашке: знак как на приборной панели, справа; текст уступает ему место. */
