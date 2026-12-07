@@ -464,6 +464,67 @@ async function pushLocalEvents() {
   }
 }
 
+// Minutes from midnight for "HH:MM", and back (a time before midnight or after it wraps around).
+function timeMinutes(hhmm) {
+  const [hours, minutes] = String(hhmm).split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+function minutesTime(total) {
+  const wrapped = ((total % 1440) + 1440) % 1440;
+  return String(Math.floor(wrapped / 60)).padStart(2, "0") + ":" + String(wrapped % 60).padStart(2, "0");
+}
+
+// For the assistant (assistant.js): the event on this day, with this start ("HH:MM", "" for all-day) and this title,
+// as the calendar lists it. null when there is none.
+window.launcherFindEvent = function (date, start, title) {
+  const wanted = String(title || "").trim().toLowerCase();
+  if (!wanted) return null;
+  return readEvents().concat(readGoogleEvents()).find(item => item.source !== "task" && item.date === date && (item.start || "") === (start || "") &&
+    [item.rawTitle, item.title].some(text => String(text || "").trim().toLowerCase() === wanted)) || null;
+};
+
+// For the assistant: changes an event. change has only the fields to change: title, date, start, end.
+// A Google event goes through google-hub.js; a local one is changed here. Resolves to { ok, reason }.
+window.launcherChangeEvent = async function (item, change) {
+  const title = String(change.title || item.rawTitle || item.title || "").trim().slice(0, 120);
+  if (!title) return { ok: false, reason: "Напишите название события." };
+  const timeGiven = !!(change.date || change.start || change.end);
+  if (item.source === "google") {
+    if (!item.gid) return { ok: false, reason: "Google не передал код события: обновите Code.gs." };
+    if (typeof window.googleHubUpdateEvent !== "function") return { ok: false, reason: "Google не подключён." };
+    if (item.allDay && timeGiven) return { ok: false, reason: "У события «весь день» можно менять только название." };
+    const payload = { id: item.gid, calendarId: item.calendarId, title };
+    if (timeGiven) {
+      const date = change.date || item.date;
+      payload.start = localIso(date, change.start || item.start);
+      if (change.end) payload.end = localIso(date, change.end);
+    }
+    return window.googleHubUpdateEvent(payload);
+  }
+  const date = change.date || item.date;
+  const start = change.start || item.start;
+  // Without a new end, the end moves with the start, so the length of the event stays.
+  const delta = change.start && item.start ? timeMinutes(change.start) - timeMinutes(item.start) : 0;
+  const end = change.end || (item.end ? minutesTime(timeMinutes(item.end) + delta) : "");
+  if (end && start && end <= start) return { ok: false, reason: "Конец должен быть позже начала." };
+  writeEvents(readEvents().map(entry => entry.id === item.id ? { ...entry, title: title.slice(0, 120), date, start, end } : entry));
+  renderCalendar();
+  return { ok: true };
+};
+
+// For the assistant: deletes an event. A Google event goes through google-hub.js; a local one is removed here.
+window.launcherDeleteEvent = async function (item) {
+  if (item.source === "google") {
+    if (!item.gid) return { ok: false, reason: "Google не передал код события: обновите Code.gs." };
+    if (typeof window.googleHubDeleteEvent !== "function") return { ok: false, reason: "Google не подключён." };
+    return window.googleHubDeleteEvent({ id: item.gid, calendarId: item.calendarId });
+  }
+  writeEvents(readEvents().filter(entry => entry.id !== item.id));
+  renderCalendar();
+  return { ok: true };
+};
+
 function escapeText(value) {
   return String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
 }
