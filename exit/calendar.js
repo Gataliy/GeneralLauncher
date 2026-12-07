@@ -1,7 +1,8 @@
 // Mini calendar: a tap on the date under the clock opens it (Monday first).
 // A tap on a day selects it and lists its events. A tap on the month name opens the month picker with year arrows.
-// Events (title, start and optional end time) are kept in this head unit's localStorage, like the other launcher settings.
-// Google events (google-hub.js, Apps Script) are shown here too, read-only: they have no delete button and are not saved here.
+// New events go straight to Google when it is connected. Events saved on this head unit before that are kept in its localStorage
+// and sent to Google as soon as it is connected (see pushLocalEvents).
+// Google events (google-hub.js, Apps Script) are shown here too. A tap on an event opens the form to change or delete it: local and Google events alike.
 // Google tasks are listed in a block under the events: add one, mark one done, choose the list (the actions are in google-hub.js).
 const CAL_MONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
 const CAL_EVENTS_KEY = "generic_launcher_events_v1";
@@ -13,7 +14,8 @@ let calView = "days";     // "days" or "months"
 let calMonth = null;      // a Date on the 1st of the month shown
 let calYear = null;       // year shown in the month picker
 let calSelected = null;   // the selected Date, or null
-let calForm = false;      // the "new event" form is open for the selected day
+let calForm = false;      // the event form is open for the selected day
+let calEdit = null;       // the event open in that form for editing (null for a new event)
 let calOpenedAt = 0;     // when the calendar was last opened (see the overlay click guard)
 
 function startOfMonth(date) {
@@ -91,7 +93,10 @@ function normalizeGoogleEvent(raw) {
   let endText = raw.end ? String(raw.end).trim() : "";
   if (!startText) return null;
   const place = String(raw.location || "").trim();
-  const title = [String(raw.title || raw.summary || "(Без названия)").trim(), place].filter(Boolean).join(" · ").slice(0, 120);
+  const rawTitle = String(raw.title || raw.summary || "(Без названия)").trim();
+  const title = [rawTitle, place].filter(Boolean).join(" · ").slice(0, 120);
+  // The Google id and calendar are kept, so an edit or a delete can name the event; rawTitle is the title without the place.
+  const hub = { gid: String(raw.id || ""), calendarId: String(raw.calendarId || ""), rawTitle };
   const onlyTime = startText.match(/^(\d{1,2}:\d{2})(?:\s*[–-]\s*(\d{1,2}:\d{2}))?$/);
   if (onlyTime) {
     const day = dayText(String(raw.date || raw.day || ""));
@@ -105,11 +110,15 @@ function normalizeGoogleEvent(raw) {
     endText = range[1] + " " + range[3];
   }
   const ru = ruDateTime(startText);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(startText) || (ru && ru.hour === null)) {
-    const date = ru
-      ? ru.year + "-" + String(ru.month).padStart(2, "0") + "-" + String(ru.day).padStart(2, "0")
-      : startText;
-    return { id: "g|" + date + "||" + title, date, start: "", end: "", title, source: "google" };
+  // Apps Script marks an all-day event with allDay: true; its ISO start is midnight of that day in the script's time zone.
+  const allDayAt = raw.allDay === true ? parseWhen(startText) : null;
+  if (allDayAt || /^\d{4}-\d{2}-\d{2}$/.test(startText) || (ru && ru.hour === null)) {
+    const date = allDayAt
+      ? dateKey(allDayAt)
+      : ru
+        ? ru.year + "-" + String(ru.month).padStart(2, "0") + "-" + String(ru.day).padStart(2, "0")
+        : startText;
+    return { id: "g|" + date + "||" + title, date, start: "", end: "", title, source: "google", allDay: true, ...hub };
   }
   const startAt = parseWhen(startText);
   if (!startAt) return null;
@@ -117,7 +126,7 @@ function normalizeGoogleEvent(raw) {
   const start = timeOfDay(startAt);
   const endAt = endText ? parseWhen(endText) : null;
   const end = endAt && dateKey(endAt) === date ? timeOfDay(endAt) : "";
-  return { id: "g|" + date + "|" + start + "|" + title, date, start, end, title, source: "google" };
+  return { id: "g|" + date + "|" + start + "|" + title, date, start, end, title, source: "google", allDay: false, ...hub };
 }
 
 // A Google task with a due date is shown on that day as an all-day "Задача" (read-only). The day is taken as written:
@@ -263,6 +272,7 @@ function ensureCalendarSheet() {
       return;
     }
     if (target.closest("[data-add]")) {
+      calEdit = null;
       calForm = true;
       renderCalendar();
       return;
@@ -279,6 +289,15 @@ function ensureCalendarSheet() {
     const done = target.closest("[data-task-done]");
     if (done && done.dataset.taskDone) {
       completeTaskFromList(done.dataset.taskDone);
+      return;
+    }
+    if (target.closest("[data-remove]")) {
+      deleteEditingEvent();
+      return;
+    }
+    const edit = target.closest("[data-edit]");
+    if (edit && !target.closest("[data-del]")) {
+      openEventEditor(edit.dataset.edit);
       return;
     }
     const del = target.closest("[data-del]");
@@ -305,26 +324,144 @@ function ensureCalendarSheet() {
   return sheet;
 }
 
-// Reads the form, checks it, and stores the event for the selected day.
+// Reads the form and saves it: a new event, or the event open for editing (a local one here, a Google one through google-hub.js).
 function saveEventFromForm() {
   const title = (document.getElementById("event-title")?.value || "").trim();
+  const note = document.getElementById("event-error");
+  const editing = calEdit;
+  if (!calSelected && !editing) return;
+  if (!title) { if (note) note.textContent = "Введите название"; return; }
+  if (editing && editing.allDay) {
+    saveGoogleEdit(editing, { title }); // an all-day Google event: only its title is changed here
+    return;
+  }
+  const date = document.getElementById("event-date")?.value || (editing ? editing.date : dateKey(calSelected));
   const start = document.getElementById("event-start")?.value || "";
   const end = document.getElementById("event-end")?.value || "";
-  const note = document.getElementById("event-error");
-  if (!calSelected) return;
-  if (!title) { if (note) note.textContent = "Введите название"; return; }
+  if (!date) { if (note) note.textContent = "Укажите дату"; return; }
   if (!start) { if (note) note.textContent = "Укажите время начала"; return; }
   if (end && end <= start) { if (note) note.textContent = "Конец должен быть позже начала"; return; }
-  const item = {
-    id: String(Date.now()) + Math.random().toString(36).slice(2, 7),
-    date: dateKey(calSelected),
-    start,
-    end: end || "",
-    title: title.slice(0, 120)
-  };
-  writeEvents(readEvents().concat(item));
+  if (editing && editing.source === "google") {
+    saveGoogleEdit(editing, { title, date, start, end });
+    return;
+  }
+  if (!editing && googleConnected() && typeof window.googleHubAddEvent === "function") {
+    createInGoogle({ title, date, start, end }); // a new event goes to Google; the form closes once Google confirms it
+    return;
+  }
+  if (editing) {
+    writeEvents(readEvents().map(entry => entry.id === editing.id
+      ? { ...entry, date, start, end: end || "", title: title.slice(0, 120) }
+      : entry));
+  } else {
+    const item = {
+      id: String(Date.now()) + Math.random().toString(36).slice(2, 7),
+      date,
+      start,
+      end: end || "",
+      title: title.slice(0, 120)
+    };
+    writeEvents(readEvents().concat(item));
+  }
   calForm = false;
+  calEdit = null;
   renderCalendar();
+}
+
+// Opens an event in the form for editing. Tasks are not edited here.
+function openEventEditor(id) {
+  const item = eventsOn(calSelected).find(entry => entry.id === id);
+  if (!item || item.source === "task") return;
+  calEdit = item;
+  calForm = true;
+  renderCalendar();
+}
+
+// Saves a Google event through google-hub.js. The form stays open, with the reason, when Google does not confirm the change.
+async function saveGoogleEdit(item, fields) {
+  const note = document.getElementById("event-error");
+  if (!item.gid) { if (note) note.textContent = "Google не передал код события: обновите Code.gs."; return; }
+  if (typeof window.googleHubUpdateEvent !== "function") { if (note) note.textContent = "Google не подключён"; return; }
+  const payload = { id: item.gid, calendarId: item.calendarId, title: fields.title };
+  if (fields.date) {
+    payload.start = localIso(fields.date, fields.start);
+    if (fields.end) payload.end = localIso(fields.date, fields.end);
+  }
+  const save = document.querySelector("#calendar-events [data-save]");
+  if (save) save.disabled = true;
+  const result = await window.googleHubUpdateEvent(payload);
+  if (save) save.disabled = false;
+  if (!result || !result.ok) { if (note) note.textContent = (result && result.reason) || "Не получилось сохранить событие"; return; }
+  calForm = false;
+  calEdit = null;
+  renderCalendar();
+}
+
+// Deletes the event open in the form: a local one from this head unit, a Google one through google-hub.js.
+function deleteEditingEvent() {
+  const item = calEdit;
+  if (!item) return;
+  const name = escapeText(item.rawTitle || item.title || "");
+  confirmAction({
+    title: "Удалить событие?",
+    text: item.source === "google" ? `«${name}» пропадёт из Google Календаря.` : `«${name}» пропадёт из календаря лаунчера.`,
+    label: "Удалить",
+    action: async () => {
+      const note = document.getElementById("event-error");
+      if (item.source === "google") {
+        if (!item.gid) { if (note) note.textContent = "Google не передал код события: обновите Code.gs."; return; }
+        if (typeof window.googleHubDeleteEvent !== "function") { if (note) note.textContent = "Google не подключён"; return; }
+        const result = await window.googleHubDeleteEvent({ id: item.gid, calendarId: item.calendarId });
+        if (!result || !result.ok) { if (note) note.textContent = (result && result.reason) || "Не получилось удалить событие"; return; }
+      } else {
+        writeEvents(readEvents().filter(entry => entry.id !== item.id));
+      }
+      calForm = false;
+      calEdit = null;
+      renderCalendar();
+    }
+  });
+}
+
+// A day and a time ("YYYY-MM-DD", "HH:MM") as an ISO date-time in this head unit's time zone.
+function localIso(date, time) {
+  return new Date(date + "T" + time + ":00").toISOString();
+}
+
+// A new event goes straight to Google. The form stays open, with the reason, when Google does not confirm it.
+async function createInGoogle(fields) {
+  const note = document.getElementById("event-error");
+  const save = document.querySelector("#calendar-events [data-save]");
+  if (save) save.disabled = true;
+  const result = await window.googleHubAddEvent(fields.title, localIso(fields.date, fields.start), "", fields.end ? localIso(fields.date, fields.end) : "");
+  if (save) save.disabled = false;
+  if (!result || !result.ok) { if (note) note.textContent = (result && result.reason) || "Не получилось сохранить событие"; return; }
+  calForm = false;
+  calEdit = null;
+  renderCalendar();
+}
+
+// Events kept on this head unit (saved before Google was connected, or not yet sent) go to Google one by one.
+// It stops at the first refusal, and the rest wait for the next sync. An event already in Google (same title, day and start)
+// is only dropped from here, so a reply that was lost does not make a copy.
+let localPushBusy = false;
+async function pushLocalEvents() {
+  if (localPushBusy || !googleConnected() || typeof window.googleHubAddEvent !== "function") return;
+  if (!readEvents().length) return;
+  localPushBusy = true;
+  try {
+    for (const item of readEvents()) {
+      if (!googleConnected()) break;
+      const inGoogle = readGoogleEvents().some(g => g.date === item.date && g.start === item.start && (g.rawTitle || g.title) === item.title);
+      if (!inGoogle) {
+        const result = await window.googleHubAddEvent(item.title, localIso(item.date, item.start), "", item.end ? localIso(item.date, item.end) : "");
+        if (!result || !result.ok) break;
+      }
+      writeEvents(readEvents().filter(entry => entry.id !== item.id));
+    }
+  } finally {
+    localPushBusy = false;
+  }
 }
 
 function escapeText(value) {
@@ -352,24 +489,37 @@ function renderEventsBlock() {
   if (!calSelected) return "";
   const list = eventsOn(calSelected);
   const rows = list.map(item => {
-    const readOnly = item.source === "google" || item.source === "task";
+    const isGoogle = item.source === "google";
+    const isTask = item.source === "task";
     const time = !item.start ? "весь день" : item.end ? `${item.start}–${item.end}` : item.start;
-    // Google events and Google tasks are read-only here: no delete button, and a small mark ("Google" or "Задача").
-    const mark = readOnly ? `<span class="calendar-event-source">${item.source === "task" ? "Задача" : "Google"}</span>` : "";
-    const del = readOnly ? "" : `<button type="button" class="calendar-event-del" data-del="${escapeText(item.id)}" aria-label="Удалить">×</button>`;
-    return `<div class="calendar-event${readOnly ? " " + item.source : ""}"><span class="calendar-event-time">${escapeText(time)}</span>` +
+    // Google events and tasks get a small mark ("Google" or "Задача"). A tap on an event opens it in the form; tasks stay read-only here.
+    const mark = isGoogle || isTask ? `<span class="calendar-event-source">${isTask ? "Задача" : "Google"}</span>` : "";
+    // A local event has a × here. A Google event is deleted from its form.
+    const del = isGoogle || isTask ? "" : `<button type="button" class="calendar-event-del" data-del="${escapeText(item.id)}" aria-label="Удалить">×</button>`;
+    const open = isTask ? "" : ` data-edit="${escapeText(item.id)}"`;
+    const editing = calForm && calEdit && calEdit.id === item.id ? " editing" : "";
+    return `<div class="calendar-event${isGoogle || isTask ? " " + item.source : ""}${editing}"${open}><span class="calendar-event-time">${escapeText(time)}</span>` +
       `<span class="calendar-event-title">${escapeText(item.title)}</span>${mark}${del}</div>`;
   }).join("");
   const header = `<div class="calendar-selected">Выбрано: ${calSelected.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })}</div>`;
   const empty = list.length ? "" : '<p class="calendar-empty">Событий нет</p>';
   if (calForm) {
+    // The same form for a new event and for an edited one. An all-day Google event has only its title here.
+    const editing = calEdit;
+    const allDay = !!(editing && editing.allDay);
+    const fields = allDay ? "" :
+      `<input id="event-date" type="date" aria-label="Дата события" value="${editing ? editing.date : dateKey(calSelected)}">` +
+      `<div class="calendar-times"><label>Начало <input id="event-start" type="time" value="${escapeText(editing ? (editing.start || "10:00") : "10:00")}"></label>` +
+      `<label>Конец <input id="event-end" type="time" value="${escapeText(editing ? (editing.end || "") : "")}"></label></div>`;
+    const buttons = editing
+      ? '<div class="calendar-form-buttons edit"><button type="button" data-cancel>Отмена</button><button type="button" data-remove>Удалить</button><button type="button" data-save>Сохранить</button></div>'
+      : '<div class="calendar-form-buttons"><button type="button" data-cancel>Отмена</button><button type="button" data-save>Сохранить</button></div>';
     return header + rows + empty +
       '<div class="calendar-form">' +
-      '<input id="event-title" type="text" maxlength="120" aria-label="Название события" placeholder="Название события" autocomplete="off">' +
-      '<div class="calendar-times"><label>Начало <input id="event-start" type="time" value="10:00"></label>' +
-      '<label>Конец <input id="event-end" type="time"></label></div>' +
+      `<input id="event-title" type="text" maxlength="120" aria-label="Название события" placeholder="Название события" autocomplete="off" value="${escapeText(editing ? (editing.rawTitle || editing.title) : "")}">` +
+      fields +
       '<p class="calendar-error" id="event-error"></p>' +
-      '<div class="calendar-form-buttons"><button type="button" data-cancel>Отмена</button><button type="button" data-save>Сохранить</button></div>' +
+      buttons +
       '</div>';
   }
   return header + rows + empty + '<button type="button" class="calendar-add" data-add>+ Событие</button>';
@@ -517,6 +667,7 @@ function openCalendar() {
   sheet.hidden = false;
   // Google events are refreshed in the background when the calendar opens (at most once every 15 minutes).
   if (typeof window.googleHubSyncCalendar === "function") window.googleHubSyncCalendar(false);
+  pushLocalEvents();
 }
 
 // In cover mode a tap on the clock opens the calendar.
@@ -628,6 +779,7 @@ window.addEventListener("google-calendar-updated", () => {
     renderHomeCalendar();
     renderTasksBlock();
   }
+  pushLocalEvents();
 });
 
 // Reminders: while the launcher is on screen, a toast shows CAL_REMIND_MINUTES before an event today.

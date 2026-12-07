@@ -1617,11 +1617,14 @@ body:not(.player-expanded) .hero { padding-top: 26px !important; }
 .calendar-add, .calendar-form-buttons button { height: 44px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .16); background: transparent; color: inherit; font: inherit; font-size: 15px; }
 .calendar-add { width: 100%; margin-top: 10px; }
 .calendar-form { display: grid; gap: 8px; margin-top: 10px; }
-.calendar-form input[type="text"], .calendar-times input { height: 44px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .04); color: inherit; font: inherit; font-size: 16px; padding: 0 12px; }
+.calendar-form input[type="text"], .calendar-form input[type="date"], .calendar-times input { height: 44px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .04); color: inherit; font: inherit; font-size: 16px; padding: 0 12px; }
 .calendar-times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .calendar-times label { display: grid; gap: 4px; color: #8aa0b8; font-size: 13px; }
 .calendar-error { margin: 0; min-height: 18px; color: #ff8a8a; font-size: 13px; }
 .calendar-form-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.calendar-form-buttons.edit { grid-template-columns: 1fr 1fr 1fr; }
+.calendar-form-buttons button[data-remove] { color: #ff8a8a !important; }
+.calendar-event.editing { border-color: #6fb8ff !important; }
 .calendar-form-buttons button[data-save] { border-color: #6fb8ff; color: #cfe6ff; }
 .calendar-tasks { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .12); display: grid; gap: 8px; }
 .calendar-tasks-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -1752,7 +1755,7 @@ body:not(.player-expanded) .hero { padding-top: 26px !important; }
 .calendar-month.selected { background: #2f6fb4 !important; border-color: #2f6fb4 !important; color: #ffffff !important; }
 .calendar-today, .calendar-add, .calendar-form-buttons button { border-radius: 12px !important; border: 1px solid #243247 !important; background: #0d131c !important; color: #e8edf3 !important; font-size: 15px !important; min-height: 44px; }
 .calendar-form-buttons button[data-save] { background: #2f6fb4 !important; border-color: #2f6fb4 !important; color: #ffffff !important; font-weight: 600; }
-.calendar-form input[type="text"], .calendar-times input { background: #0d131c !important; border: 1px solid #243247 !important; border-radius: 12px !important; color: #e8edf3 !important; }
+.calendar-form input[type="text"], .calendar-form input[type="date"], .calendar-times input { background: #0d131c !important; border: 1px solid #243247 !important; border-radius: 12px !important; color: #e8edf3 !important; }
 .calendar-task-form input, .calendar-task-list, .calendar-task-add, .calendar-task-done { background: #0d131c !important; border: 1px solid #243247 !important; border-radius: 12px !important; color: #e8edf3 !important; }
 .calendar-task-row { background: rgba(255, 255, 255, .05) !important; }
 .calendar-event { background: #0d131c; border: 1px solid #243247 !important; border-radius: 14px !important; }
@@ -1761,7 +1764,7 @@ body:not(.player-expanded) .hero { padding-top: 26px !important; }
 .calendar-selected, .calendar-empty, .calendar-times label { color: #8fa0b8 !important; }
 :root[data-theme="light"] .forecast-card.calendar-card { background: rgba(255, 255, 255, .92) !important; border-color: #d5dce6 !important; }
 :root[data-theme="light"] .calendar-title, :root[data-theme="light"] .calendar-cell, :root[data-theme="light"] .calendar-nav, :root[data-theme="light"] .calendar-today, :root[data-theme="light"] .calendar-add, :root[data-theme="light"] .calendar-month, :root[data-theme="light"] .calendar-event { color: #1c2736 !important; }
-:root[data-theme="light"] .calendar-nav, :root[data-theme="light"] .calendar-today, :root[data-theme="light"] .calendar-add, :root[data-theme="light"] .calendar-month, :root[data-theme="light"] .calendar-day, :root[data-theme="light"] .calendar-event, :root[data-theme="light"] .calendar-form input[type="text"], :root[data-theme="light"] .calendar-times input { background: #ffffff !important; border-color: #d5dce6 !important; }
+:root[data-theme="light"] .calendar-nav, :root[data-theme="light"] .calendar-today, :root[data-theme="light"] .calendar-add, :root[data-theme="light"] .calendar-month, :root[data-theme="light"] .calendar-day, :root[data-theme="light"] .calendar-event, :root[data-theme="light"] .calendar-form input[type="text"], :root[data-theme="light"] .calendar-form input[type="date"], :root[data-theme="light"] .calendar-times input { background: #ffffff !important; border-color: #d5dce6 !important; }
 :root[data-theme="light"] .calendar-task-form input, :root[data-theme="light"] .calendar-task-list, :root[data-theme="light"] .calendar-task-add, :root[data-theme="light"] .calendar-task-done { background: #ffffff !important; border-color: #d5dce6 !important; color: #1c2736 !important; }
 :root[data-theme="light"] .calendar-task-row { background: rgba(0, 0, 0, .04) !important; }
 :root[data-theme="light"] .calendar-cell.today { background: rgba(47, 111, 180, .12) !important; border-color: #2f6fb4 !important; color: #1c2736 !important; }

@@ -230,19 +230,51 @@
     return run({});
   };
 
-  // Used by the assistant: adds an event to the Google calendar. start is ISO with the offset (+07:00).
-  window.googleHubAddEvent = async function (title, start, location) {
+  // Used by the assistant and by the calendar: adds an event to the Google calendar. start is ISO with the offset (+07:00); end is optional.
+  window.googleHubAddEvent = async function (title, start, location, end) {
     const text = String(title || "").trim();
     if (!text) return { ok: false, reason: "Напишите название события." };
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(start || ""))) return { ok: false, reason: "Не поняла время события." };
     if (!execUrl()) return { ok: false, reason: NOT_CONNECTED };
     try {
-      const body = await change({ action: "addEvent", title: text, start: String(start), location: String(location || "") });
+      const body = await change({ action: "addEvent", title: text, start: String(start), location: String(location || ""), end: String(end || "") });
       if (!body.event || !body.event.id) return { ok: false, reason: UNCONFIRMED };
       refreshAfterChange();
       return { ok: true };
     } catch (error) {
       return changeFailed("Не удалось добавить событие", error);
+    }
+  };
+
+  // Used by the calendar: changes a Google event. The id comes from the event list; the day and time are sent only when given.
+  window.googleHubUpdateEvent = async function (ev) {
+    const id = String((ev && ev.id) || "").trim();
+    const title = String((ev && ev.title) || "").trim();
+    if (!id) return { ok: false, reason: "Не найдено событие." };
+    if (!title) return { ok: false, reason: "Напишите название события." };
+    if (!execUrl()) return { ok: false, reason: NOT_CONNECTED };
+    try {
+      const body = await change({ action: "updateEvent", id, title, calendarId: String(ev.calendarId || ""), start: String(ev.start || ""), end: String(ev.end || "") });
+      if (!body.event || !body.event.id) return { ok: false, reason: UNCONFIRMED };
+      refreshAfterChange();
+      return { ok: true };
+    } catch (error) {
+      return changeFailed("Не удалось изменить событие", error);
+    }
+  };
+
+  // Used by the calendar: deletes a Google event. The id comes from the event list.
+  window.googleHubDeleteEvent = async function (ev) {
+    const id = String((ev && ev.id) || "").trim();
+    if (!id) return { ok: false, reason: "Не найдено событие." };
+    if (!execUrl()) return { ok: false, reason: NOT_CONNECTED };
+    try {
+      const body = await change({ action: "deleteEvent", id, calendarId: String(ev.calendarId || "") });
+      if (!body.result || body.result.deleted !== true) return { ok: false, reason: UNCONFIRMED };
+      refreshAfterChange();
+      return { ok: true };
+    } catch (error) {
+      return changeFailed("Не удалось удалить событие", error);
     }
   };
 
