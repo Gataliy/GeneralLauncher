@@ -247,7 +247,7 @@ function bindRadialMenu() {
   button.setAttribute("aria-label", "Приложения");
   button.setAttribute("aria-expanded", "false");
   button.title = "Приложения";
-  button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>';
   const menu = document.createElement("div");
   menu.id = "radial-menu";
   document.body.append(button, menu);
