@@ -790,11 +790,28 @@ function ensureHomeCalendar() {
 }
 
 // "18:30 Встреча · 20:00 Ужин · ещё 1", or "событий нет".
+// For today, events that have already ended are left out, the next timed event comes first ("через 40 мин" when it starts
+// within an hour, "сейчас" when it is on), and all-day ones follow. Tomorrow is listed as it is.
 function dayEventsText(date) {
   const list = eventsOn(date);
   if (!list.length) return "событий нет";
-  const shown = list.slice(0, 2).map(item => `${item.start ? escapeText(item.start) : "весь день"} ${escapeText(item.title)}`).join(" · ");
-  return list.length > 2 ? `${shown} · ещё ${list.length - 2}` : shown;
+  const now = new Date();
+  let items = list;
+  let lead = "";
+  if (sameDay(date, now)) {
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const upcoming = list.filter(item => !item.start || timeMinutes(item.end || item.start) >= nowMinutes);
+    if (!upcoming.length) return "сегодня больше нет";
+    const timed = upcoming.filter(item => item.start);
+    items = timed.concat(upcoming.filter(item => !item.start));
+    if (timed.length) {
+      const startMinutes = timeMinutes(timed[0].start);
+      if (startMinutes <= nowMinutes) lead = "сейчас · ";
+      else if (startMinutes - nowMinutes <= 60) lead = `через ${startMinutes - nowMinutes} мин · `;
+    }
+  }
+  const shown = items.slice(0, 2).map(item => `${item.start ? escapeText(item.start) : "весь день"} ${escapeText(item.title)}`).join(" · ");
+  return lead + (items.length > 2 ? `${shown} · ещё ${items.length - 2}` : shown);
 }
 
 function renderHomeCalendar() {
