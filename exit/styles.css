@@ -1876,16 +1876,15 @@ body.player-expanded #open-assistant { display: flex; position: absolute; top: 0
 /* Круговое меню напротив ассистента (режим обложки): кнопка справа сверху раскрывает дугой четыре слота приложений (player.js, bindRadialMenu). */
 #radial-button, #radial-menu { display: none; }
 body.player-expanded #radial-button { display: flex; position: fixed; top: 52px; right: 20px; z-index: 72; width: 64px; height: 64px; padding: 0; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--accent); box-shadow: 0 8px 24px rgba(0, 0, 0, .2); cursor: pointer; }
-/* Кольцо и наклонная орбита, как у значка ассистента на обложке. */
+/* Светящееся кольцо, как у значка ассистента на обложке (без орбиты: внимание остаётся у ассистента). */
 #radial-button { --ring: var(--accent); }
 #radial-button::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid var(--ring); box-shadow: 0 0 14px var(--ring); pointer-events: none; animation: ring-pulse 2.4s ease-in-out infinite; }
-#radial-button::after { content: ""; position: absolute; left: -22px; right: -22px; top: -8px; bottom: -8px; border-radius: 50%; border: 2px solid var(--ring); opacity: .55; pointer-events: none; transform: rotate(-20deg); animation: orbit-spin 9s linear infinite; }
 #radial-button svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; transition: transform .25s ease; }
 body.player-expanded #radial-menu { display: block; position: fixed; inset: 0; z-index: 72; pointer-events: none; }
 #radial-menu .radial-item { position: fixed; width: 64px; height: 64px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); display: flex; align-items: center; justify-content: center; overflow: hidden; font: inherit; font-size: 22px; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); cursor: pointer; pointer-events: none; transform: translate(-50%, -50%) scale(.6); opacity: 0; transition: transform .24s cubic-bezier(.2, .8, .2, 1), opacity .18s ease; }
 #radial-menu .radial-item img { width: 40px; height: 40px; object-fit: contain; }
 #radial-menu.open .radial-item { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1); opacity: 1; pointer-events: auto; }
-@media (prefers-reduced-motion: reduce) { #radial-button svg, #radial-menu .radial-item { transition: none; } #radial-button::before, #radial-button::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #radial-button svg, #radial-menu .radial-item { transition: none; } #radial-button::before { animation: none; } }
 .assistant-pill b { font-size: 15px; font-weight: 600; white-space: nowrap; }
 .assistant-pill small { margin-top: 2px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Ограничение скорости в плашке: знак как на приборной панели, справа; текст уступает ему место. */
