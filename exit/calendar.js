@@ -810,7 +810,11 @@ function dayEventsText(date) {
       else if (startMinutes - nowMinutes <= 60) lead = `через ${startMinutes - nowMinutes} мин · `;
     }
   }
-  const shown = items.slice(0, 2).map(item => `${item.start ? escapeText(item.start) : "весь день"} ${escapeText(item.title)}`).join(" · ");
+  // A task with a due date shows as "задача" and without the "Задача:" prefix, so the line stays short.
+  const when = item => (item.start ? escapeText(item.start) : item.source === "task" ? "задача" : "весь день");
+  // An event saved on this head unit that has not reached Google yet (Google is connected, so it will be sent) gets a "•".
+  const name = item => (!item.source && googleConnected() ? "• " : "") + escapeText(item.source === "task" ? item.title.replace(/^Задача:\s*/, "") : item.title);
+  const shown = items.slice(0, 2).map(item => `${when(item)} ${name(item)}`).join(" · ");
   return lead + (items.length > 2 ? `${shown} · ещё ${items.length - 2}` : shown);
 }
 
