@@ -176,13 +176,35 @@
     return job;
   }
 
+  // Изменения (добавить, отметить, ответить, удалить) идут в очереди вместе с чтением. Ответ должен содержать результат:
+  // без него действие не выполнено, и лаунчер не говорит «готово». Списки после изменения обновляет отдельное чтение.
+  const UNCONFIRMED = "Google не подтвердил действие: проверьте, обновлён ли скрипт (Code.gs).";
+  function change(params) {
+    const job = queue.then(() => callApi(params));
+    queue = job.catch(() => null);
+    return job;
+  }
+  function changeFailed(text, error) {
+    lastError = (error && error.message) || "Ошибка";
+    return { ok: false, reason: text + ": " + lastError };
+  }
+  function refreshAfterChange() {
+    if (typeof window.googleHubSyncCalendar === "function") window.googleHubSyncCalendar(true);
+  }
+
   // Used by the assistant («задача: …») and by the calendar's tasks block: adds a task to the chosen list.
   window.googleHubAddTask = async function (title) {
     const text = String(title || "").trim();
     if (!text) return { ok: false, reason: "Напишите текст задачи." };
     if (!execUrl()) return { ok: false, reason: NOT_CONNECTED };
-    const ok = await run({ action: "addTask", title: text });
-    return ok ? { ok: true } : { ok: false, reason: "Не удалось добавить задачу: " + lastError };
+    try {
+      const body = await change({ action: "addTask", title: text });
+      if (!body.task || !body.task.id) return { ok: false, reason: UNCONFIRMED };
+      refreshAfterChange();
+      return { ok: true };
+    } catch (error) {
+      return changeFailed("Не удалось добавить задачу", error);
+    }
   };
 
   // Used by the calendar's tasks block: marks a task done in the chosen list.
@@ -190,8 +212,14 @@
     const id = String(taskId || "").trim();
     if (!id) return { ok: false, reason: "Не найдена задача." };
     if (!execUrl()) return { ok: false, reason: NOT_CONNECTED };
-    const ok = await run({ action: "completeTask", taskId: id });
-    return ok ? { ok: true } : { ok: false, reason: "Не удалось отметить задачу: " + lastError };
+    try {
+      const body = await change({ action: "completeTask", taskId: id });
+      if (!body.result) return { ok: false, reason: UNCONFIRMED };
+      refreshAfterChange();
+      return { ok: true };
+    } catch (error) {
+      return changeFailed("Не удалось отметить задачу", error);
+    }
   };
 
   // Used by the calendar's tasks block: switches the list the tasks come from.
@@ -208,8 +236,14 @@
     if (!text) return { ok: false, reason: "Напишите название события." };
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(start || ""))) return { ok: false, reason: "Не поняла время события." };
     if (!execUrl()) return { ok: false, reason: NOT_CONNECTED };
-    const ok = await run({ action: "addEvent", title: text, start: String(start), location: String(location || "") });
-    return ok ? { ok: true } : { ok: false, reason: "Не удалось добавить событие: " + lastError };
+    try {
+      const body = await change({ action: "addEvent", title: text, start: String(start), location: String(location || "") });
+      if (!body.event || !body.event.id) return { ok: false, reason: UNCONFIRMED };
+      refreshAfterChange();
+      return { ok: true };
+    } catch (error) {
+      return changeFailed("Не удалось добавить событие", error);
+    }
   };
 
   // Used by the assistant: sends a reply to a message from the mail list.
@@ -219,8 +253,14 @@
     if (!id) return { ok: false, reason: "Не нашла это письмо." };
     if (!text) return { ok: false, reason: "Напишите текст ответа." };
     if (!execUrl()) return { ok: false, reason: NOT_CONNECTED };
-    const ok = await run({ action: "replyMail", threadId: id, body: text });
-    return ok ? { ok: true } : { ok: false, reason: "Не удалось отправить ответ: " + lastError };
+    try {
+      const body2 = await change({ action: "replyMail", threadId: id, body: text });
+      if (!body2.result || body2.result.replied !== true) return { ok: false, reason: UNCONFIRMED };
+      refreshAfterChange();
+      return { ok: true };
+    } catch (error) {
+      return changeFailed("Не удалось отправить ответ", error);
+    }
   };
 
   // Used by the assistant: deletes a message from the mail list.
@@ -228,8 +268,14 @@
     const id = String(threadId || "").trim();
     if (!id) return { ok: false, reason: "Не нашла это письмо." };
     if (!execUrl()) return { ok: false, reason: NOT_CONNECTED };
-    const ok = await run({ action: "deleteMail", threadId: id });
-    return ok ? { ok: true } : { ok: false, reason: "Не удалось удалить письмо: " + lastError };
+    try {
+      const body = await change({ action: "deleteMail", threadId: id });
+      if (!body.result || body.result.trashed !== true) return { ok: false, reason: UNCONFIRMED };
+      refreshAfterChange();
+      return { ok: true };
+    } catch (error) {
+      return changeFailed("Не удалось удалить письмо", error);
+    }
   };
 
   // Events for the launcher's own calendar: a quiet request. A failed request keeps the events that were stored before.
