@@ -2141,4 +2141,14 @@ body.player-expanded .player-widget.expanded .track-like:disabled { opacity: .45
 :root[data-accent="contrast"][data-theme="light"] .set-sheet { --set-on: rgba(0, 0, 0, .08); }
 :root[data-accent="contrast"][data-theme="light"] :is(.assistant-confirm-actions button[data-act="yes"], .assistant-send, .assistant-mic.listening) { color: #ffffff !important; }
 .set-body .accent-dot[data-accent="contrast"] { background: #ffffff !important; }
+/* Выбранные пункты окна «Настройки» в тёмной теме: светлая заливка и тёмный текст.
+   Белый текст на светло-синей заливке на фото почти не читался. Обводка остаётся акцентной, чтобы выбор был виден. */
+:root:not([data-theme="light"]) .set-sheet :is(.viz-pick.on, [data-server].on, [data-cardstyle].on, [data-theme].active, [data-source].active, .set-tabs button.active) {
+  background: #d9e9fd !important;
+  border-color: var(--accent) !important;
+  box-shadow: inset 0 0 0 1px var(--accent) !important;
+  color: #202e40 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
 :root[data-theme="light"] .set-body .accent-dot[data-accent="contrast"] { background: #000000 !important; }
