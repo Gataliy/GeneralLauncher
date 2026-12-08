@@ -2118,3 +2118,19 @@ body.player-expanded .player-widget.expanded .track-like:disabled { opacity: .45
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6) !important;
   color: #1b2640 !important;
 }
+/* Мелкие кнопки внутри окна «Настройки» (тема, фон, сброс, схема, визуализатор) в матовом стиле.
+   Выбранные (.on, .active, aria-pressed=true), «Готово», цветные точки и переключатели не меняются. */
+:root[data-style="glass"]:not([data-theme="light"]) .set-card button:not(.primary):not(.accent-dot):not(.toggle):not(.set-close):not(.on):not(.active):not([aria-pressed="true"]) {
+  background: rgba(16, 26, 40, .62) !important;
+  border-color: rgba(255, 255, 255, .26) !important;
+  color: #dbe5f0 !important;
+  backdrop-filter: blur(16px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
+}
+:root[data-style="glass"][data-theme="light"] .set-card button:not(.primary):not(.accent-dot):not(.toggle):not(.set-close):not(.on):not(.active):not([aria-pressed="true"]) {
+  background: rgba(255, 255, 255, .74) !important;
+  border-color: rgba(27, 38, 64, .18) !important;
+  color: #1c2736 !important;
+  backdrop-filter: blur(16px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(150%) !important;
+}
