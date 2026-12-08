@@ -47,13 +47,14 @@
   // Card style (solid or glass) and accent colour: stored per viewer, applied on load and on change.
   const CARD_STYLE_KEY = "generic_launcher_card_style_v1";
   const ACCENT_KEY = "generic_launcher_accent_v1";
-  const ACCENTS = [["default", "#6fc3fa", "Голубой"], ["green", "#7bd88f", "Зелёный"], ["amber", "#ffb454", "Янтарный"], ["pink", "#ff6b8b", "Розовый"], ["violet", "#b39ddb", "Сиреневый"]];
+  const ACCENTS = [["default", "#6fc3fa", "Голубой"], ["green", "#7bd88f", "Зелёный"], ["amber", "#ffb454", "Янтарный"], ["pink", "#ff6b8b", "Розовый"], ["violet", "#b39ddb", "Сиреневый"], ["red", "#ff5c5c", "Красный"], ["orange", "#ff8a3d", "Оранжевый"], ["teal", "#2fc4b2", "Бирюзовый"], ["indigo", "#5b7cfa", "Синий"], ["contrast", "", "Контраст"]];
   function cardStyleMode() { try { return localStorage.getItem(CARD_STYLE_KEY) || "solid"; } catch (e) { return "solid"; } }
   function accentMode() { try { return localStorage.getItem(ACCENT_KEY) || "default"; } catch (e) { return "default"; } }
   function applyLook() {
     document.documentElement.dataset.style = cardStyleMode();
     const accent = ACCENTS.find(item => item[0] === accentMode());
-    if (accent && accent[0] !== "default") document.documentElement.style.setProperty("--accent", accent[1]);
+    document.documentElement.dataset.accent = accent ? accent[0] : "default";
+    if (accent && accent[0] !== "default" && accent[1]) document.documentElement.style.setProperty("--accent", accent[1]);
     else document.documentElement.style.removeProperty("--accent");
   }
   applyLook();
@@ -70,7 +71,7 @@
       <div class="set-block">
         <h4 class="set-block-title">Карточки и цвет</h4>
         <div class="set-line"><span class="set-line-text"><span class="set-line-name">Оформление</span><small>Плотные или матовые</small></span><span class="set-row">${[["solid", "Плотные"], ["glass", "Матовое"]].map(([v, t]) => `<button type="button" data-cardstyle="${v}" class="${cardStyleMode() === v ? "on" : ""}">${t}</button>`).join("")}</span></div>
-        <div class="set-line"><span class="set-line-text"><span class="set-line-name">Акцентный цвет</span><small>Кнопки и подсветка</small></span><span class="set-row">${ACCENTS.map(([v, c, t]) => `<button type="button" data-accent="${v}" class="accent-dot${accentMode() === v ? " on" : ""}" style="background:${c} !important" aria-label="${t}" title="${t}"></button>`).join("")}</span></div>
+        <div class="set-line"><span class="set-line-text"><span class="set-line-name">Акцентный цвет</span><small>Кнопки и подсветка</small></span><span class="set-row">${ACCENTS.map(([v, c, t]) => `<button type="button" data-accent="${v}" class="accent-dot${accentMode() === v ? " on" : ""}"${c ? ` style="background:${c} !important"` : ""} aria-label="${t}" title="${t}"></button>`).join("")}</span></div>
       </div>`;
     body.insertAdjacentHTML("beforeend", '<div class="set-row set-actions"><button type="button" data-look-reset>Сбросить</button><button type="button" class="primary" data-look-done>Готово</button></div>');
     body.querySelector("[data-look-reset]").addEventListener("click", () => confirmAction({

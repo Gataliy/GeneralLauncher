@@ -2134,3 +2134,11 @@ body.player-expanded .player-widget.expanded .track-like:disabled { opacity: .45
   backdrop-filter: blur(16px) saturate(150%) !important;
   -webkit-backdrop-filter: blur(16px) saturate(150%) !important;
 }
+/* Акцент «Контраст»: белый в тёмной теме, чёрный в светлой. Выбранные кнопки и текст на акцентной заливке тоже меняются. */
+:root[data-accent="contrast"] { --accent: #ffffff; }
+:root[data-accent="contrast"][data-theme="light"] { --accent: #000000; }
+:root[data-accent="contrast"] .set-sheet { --set-on: rgba(255, 255, 255, .14); }
+:root[data-accent="contrast"][data-theme="light"] .set-sheet { --set-on: rgba(0, 0, 0, .08); }
+:root[data-accent="contrast"][data-theme="light"] :is(.assistant-confirm-actions button[data-act="yes"], .assistant-send, .assistant-mic.listening) { color: #ffffff !important; }
+.set-body .accent-dot[data-accent="contrast"] { background: #ffffff !important; }
+:root[data-theme="light"] .set-body .accent-dot[data-accent="contrast"] { background: #000000 !important; }
