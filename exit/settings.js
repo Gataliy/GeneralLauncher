@@ -9,6 +9,7 @@
     { id: "look", title: "Внешний вид" },
     { id: "wallpapers", title: "Обои" },
     { id: "cards", title: "Карточки" },
+    { id: "climate", title: "Климат" },
     { id: "screen", title: "Главный экран" },
     { id: "viz", title: "Визуализатор" },
     { id: "google", title: "Google" },
@@ -37,6 +38,7 @@
     if (tab === "look") renderLook();
     if (tab === "wallpapers") renderWallpapers();
     if (tab === "cards") renderCards();
+    if (tab === "climate") renderClimate();
     if (tab === "screen") renderScreen();
     if (tab === "viz") renderViz();
     if (tab === "google") renderGoogle();
@@ -243,6 +245,60 @@
       text: "Карточки вернутся на свои места.",
       label: "Сбросить",
       action: () => { window.hwResetLayout(); render(); }
+    }));
+  }
+
+  // Климат по погоде (модуль climate-rules.js): температура, сиденья, уровень, обогревы и вентилятор отдельно для холода и тепла.
+  const CLIMATE_LIMITS = { "cold:temp": [-30, 10], "warm:temp": [15, 40], "cold:fan": [0, 10], "warm:fan": [0, 10] };
+  const CLIMATE_SEATS = ["Водитель", "Пассажир", "Сзади слева", "Сзади справа"];
+  function renderClimate() {
+    if (!window.climateRulesGet) {
+      body.innerHTML = '<div class="set-block"><p class="set-note">Модуль климата недоступен.</p></div>';
+      return;
+    }
+    const cfg = window.climateRulesGet();
+    const step = (group, field, text) => `<span class="scr-step"><button type="button" data-cl="step:${group}:${field}:-1">−</button><b>${text}</b><button type="button" data-cl="step:${group}:${field}:1">+</button></span>`;
+    const temp = (group, off) => `<div class="set-line"><span class="set-line-text"><span class="set-line-name">Включать при</span><small>Выключится при ${off} °C</small></span>${step(group, "temp", cfg[group].temp + " °C")}</div>`;
+    const fan = group => `<div class="set-line"><span class="set-line-text"><span class="set-line-name">Вентилятор</span><small>Скорость 1–10, 0 — не менять</small></span>${step(group, "fan", cfg[group].fan > 0 ? String(cfg[group].fan) : "не менять")}</div>`;
+    const seats = group => `<div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Сиденья</span></span><span class="scr-seg">${CLIMATE_SEATS.map((name, i) => `<button type="button" data-cl="seat:${group}:${i}" class="${cfg[group].seats[i] ? "on" : ""}">${name}</button>`).join("")}</span></div>`;
+    const levels = group => `<div class="set-line"><span class="set-line-text"><span class="set-line-name">Уровень</span></span><span class="scr-seg">${[1, 2, 3].map(n => `<button type="button" data-cl="level:${group}:${n}" class="${cfg[group].level === n ? "on" : ""}">${n}</button>`).join("")}</span></div>`;
+    body.innerHTML = `
+      <div class="set-block">
+        <h4 class="set-block-title">Подогрев и вентиляция по погоде</h4>
+        <div class="set-line"><span class="set-line-text"><span class="set-line-name">Включено</span><small>Только при работающем двигателе. Проверка каждые 30 секунд</small></span><span class="set-row"><button type="button" class="toggle${cfg.enabled ? " on" : ""}" data-cl="enable" aria-label="Подогрев и вентиляция по погоде"></button></span></div>
+      </div>
+      <div class="set-block">
+        <h4 class="set-block-title">Холодно</h4>
+        ${temp("cold", cfg.cold.temp + 3)}
+        ${seats("cold")}
+        ${levels("cold")}
+        <div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Обогревы</span></span><span class="scr-seg"><button type="button" data-cl="flag:cold:wheel" class="${cfg.cold.wheel ? "on" : ""}">Руль</button><button type="button" data-cl="flag:cold:windshield" class="${cfg.cold.windshield ? "on" : ""}">Лобовое</button><button type="button" data-cl="flag:cold:rear" class="${cfg.cold.rear ? "on" : ""}">Заднее</button></span></div>
+        ${fan("cold")}
+      </div>
+      <div class="set-block">
+        <h4 class="set-block-title">Тепло</h4>
+        ${temp("warm", cfg.warm.temp - 3)}
+        ${seats("warm")}
+        ${levels("warm")}
+        ${fan("warm")}
+      </div>
+      <p class="set-note">Вентилятор после выхода из диапазона остаётся на выбранной скорости.</p>`;
+    body.querySelectorAll("[data-cl]").forEach(button => button.addEventListener("click", () => {
+      const parts = button.dataset.cl.split(":");
+      const [action, group] = parts;
+      if (action === "enable") window.climateRulesUpdate({ enabled: !cfg.enabled });
+      if (action === "step") {
+        const field = parts[2];
+        const [min, max] = CLIMATE_LIMITS[group + ":" + field];
+        window.climateRulesUpdate({ [group]: { [field]: Math.min(max, Math.max(min, cfg[group][field] + Number(parts[3]))) } });
+      }
+      if (action === "level") window.climateRulesUpdate({ [group]: { level: Number(parts[2]) } });
+      if (action === "seat") {
+        const index = Number(parts[2]);
+        window.climateRulesUpdate({ [group]: { seats: cfg[group].seats.map((on, i) => (i === index ? !on : on)) } });
+      }
+      if (action === "flag") window.climateRulesUpdate({ cold: { [parts[2]]: !cfg.cold[parts[2]] } });
+      render();
     }));
   }
 
