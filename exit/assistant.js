@@ -531,8 +531,9 @@
       time.textContent = tomskClock();
       parts.push(time);
     }
-    addEntry(log, parts, turnId);
+    const entry = addEntry(log, parts, turnId);
     log.scrollTop = log.scrollHeight;
+    return entry;
   }
 
   // Каждое сообщение и карточка — отдельный блок: касание выделяет, «Удалить» убирает блок из окна.
@@ -842,14 +843,19 @@
 
   // Один запрос к OpenAI-совместимому адресу: Groq или резервный провайдер. При ошибке бросает исключение с полем status
   // (если сервер ответил), а если ответа нет дольше REQUEST_TIMEOUT_MS — с полем timeout.
-  async function callModel(url, model, key, messages) {
+  // stream (необязательно): { onText(полный текст), restart() }. С ним ответ идёт потоком, таймаут считается между кусками.
+  async function callModel(url, model, key, messages, stream) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    let timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
+      // Старые WebView без ReadableStream потоком не пользуются: запрос уходит как раньше.
+      const streaming = !!stream && typeof ReadableStream === "function";
+      const body = { model, messages, temperature: 0.3, max_tokens: 4096, response_format: { type: "json_object" } };
+      if (streaming) body.stream = true;
       const response = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: "Bearer " + key },
-        body: JSON.stringify({ model, messages, temperature: 0.3, max_tokens: 4096, response_format: { type: "json_object" } }),
+        body: JSON.stringify(body),
         signal: controller.signal
       });
       if (!response.ok) {
@@ -857,6 +863,16 @@
         error.status = response.status;
         error.detail = await groqErrorDetail(response);
         throw error;
+      }
+      // Потоком читаем, только если сервер его прислал; иначе разбираем JSON как без потока.
+      if (streaming && (response.headers.get("content-type") || "").includes("text/event-stream")) {
+        const streamed = await readChatStream(response, (full) => {
+          clearTimeout(timer);
+          timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+          stream.onText(full);
+        });
+        if (!streamed.trim()) throw new Error("Пустой ответ от модели");
+        return streamed.trim();
       }
       const data = await response.json();
       const text = data?.choices?.[0]?.message?.content;
@@ -998,12 +1014,13 @@
   }
 
   // Ошибка показывается от основной модели: ошибка запасной раньше подменяла её (например, 404 у снятой модели).
-  async function askModel(key, messages) {
+  async function askModel(key, messages, stream) {
     const models = [...new Set([readStored(MODEL_KEY, DEFAULT_MODEL).trim(), readFallback()].filter(Boolean))];
     let firstError = null;
     for (const model of models) {
+      if (stream) stream.restart();
       try {
-        return await callModel(GROQ_URL, model, key, messages);
+        return await callModel(GROQ_URL, model, key, messages, stream);
       } catch (error) {
         if (!firstError) firstError = error;
         if (error && error.status === 401) break;
@@ -1189,19 +1206,20 @@
 
   // Пробует провайдеров по порядку из order: первый ответ побеждает. Если никто не ответил, ошибка называет каждого.
   // Одна попытка: ошибка помечается полем backup (true, если это резервный провайдер). Несколько: поле both и список parts (каждый провайдер со своей ошибкой).
-  async function askAnyModel(order, messages) {
+  async function askAnyModel(order, messages, stream) {
     const errors = {};
     lastSources = [];
     for (let i = 0; i < order.length; i++) {
       const name = order[i];
       if (i > 0) setNote("Пробую запасной провайдер…");
+      if (stream) stream.restart();
       try {
-        if (name === "groq") return await askModel(readStored(KEY_KEY, "").trim(), messages);
+        if (name === "groq") return await askModel(readStored(KEY_KEY, "").trim(), messages, stream);
         if (name === "gigachat") return await askGigaChat(messages);
         if (name === "yandex") return (await callYandexFunction({ action: "chat", messages })).text;
         const backup = readBackup();
         if (!backup) throw new Error("Резервный провайдер не задан");
-        return await callModel(backup.url, backup.model, backup.key, messages);
+        return await callModel(backup.url, backup.model, backup.key, messages, stream);
       } catch (error) {
         errors[name] = error;
       }
@@ -1247,6 +1265,74 @@
       return { reply: "Не получилось разобрать ответ, попробуйте ещё раз.", action: null };
     }
     return { reply: cutReply(raw), action: null };
+  }
+
+  // Ответ по кускам (SSE в формате OpenAI): собирает полный текст и вызывает onChunk после каждого куска.
+  async function readChatStream(response, onChunk) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let full = "";
+    const handle = (line) => {
+      if (!line.startsWith("data:")) return;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") return;
+      let json = null;
+      try { json = JSON.parse(data); } catch (error) { return; }
+      if (json && json.error) throw new Error(json.error.message || "Ошибка модели");
+      const piece = json?.choices?.[0]?.delta?.content;
+      if (typeof piece === "string" && piece) {
+        full += piece;
+        onChunk(full);
+      }
+    };
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let index = buffer.indexOf("\n");
+      while (index >= 0) {
+        handle(buffer.slice(0, index).replace(/\r$/, ""));
+        buffer = buffer.slice(index + 1);
+        index = buffer.indexOf("\n");
+      }
+    }
+    handle(buffer.replace(/\r$/, ""));
+    return full;
+  }
+
+  // Текст реплики, который уже пришёл: из JSON берём поле reply (как parseReply), обычный текст показываем как есть.
+  function liveReplyText(raw) {
+    const cleaned = String(raw).replace(/```json|```/gi, "").trim();
+    if (!cleaned || /^`{1,3}(j|js|jso|json)?$/i.test(cleaned)) return "";
+    if (cleaned.startsWith("{")) {
+      const partial = cleaned.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)/);
+      if (!partial) return "";
+      return partial[1].replace(/\\(.)/g, (match, ch) => (ch === "n" ? "\n" : ch === "t" ? "\t" : ch)).trim();
+    }
+    return cleaned;
+  }
+
+  // Пока модель пишет, в окне растёт реплика ассистента. После ответа живую реплику убираем: итоговую собираем и показываем обычным путём.
+  function liveReply(turnId) {
+    let entry = null;
+    const drop = () => {
+      if (entry) entry.remove();
+      entry = null;
+    };
+    return {
+      onText(partial) {
+        const shown = liveReplyText(partial);
+        if (!shown) return;
+        setNote("");
+        if (!entry) entry = addBubble("assistant", shown, turnId);
+        else entry.querySelector(".assistant-msg").textContent = shown;
+        const log = sheet.querySelector(".assistant-log");
+        log.scrollTop = log.scrollHeight;
+      },
+      restart: drop,
+      finish: drop
+    };
   }
 
   // «2026-11-28T15:00:00+07:00» → «28.11 15:00».
@@ -1691,8 +1777,10 @@
       ...history.slice(-HISTORY_TURNS * 2).map(turn => ({ role: turn.role === "model" ? "assistant" : "user", content: turn.text })),
       { role: "user", content: text.slice(0, MAX_MESSAGE) }
     ];
+    const live = liveReply(turnId);
     try {
-      const raw = await askAnyModel(order, messages);
+      const raw = await askAnyModel(order, messages, live);
+      live.finish();
       const firstSources = lastSources;
       let parsed = parseReply(raw);
       const asked = parsed.action;
@@ -1718,6 +1806,7 @@
       if (pendingAction) await runAction(pendingAction);
     } catch (error) {
       console.error("[Generic Launcher] assistant", error);
+      live.finish();
       addBubble("system", failureText(error));
     } finally {
       busy = false;
