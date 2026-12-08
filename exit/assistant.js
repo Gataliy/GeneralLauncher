@@ -4,7 +4,7 @@
 // команду климата, событие в Google-календаре, задачу в Google Tasks, ответ на письмо или удаление письма, факт для памяти, забытый факт или открытое приложение.
 // Всё из чата выполняется сразу, без «Да»: команды машины, климат, приложения, календарь, задачи, письма и память. Память хранится на этом устройстве (MEMORY_KEY) и вставляется в системный промпт
 // вместе со списком приложений магнитолы и сводкой привычек из журнала поездок (trips.js).
-// Команды и разговор: Groq, затем GigaChat (ключ GIGA_KEY_KEY, если задан), затем резерв, затем Yandex (через облачную функцию). Поиск в интернете — действие web_search: Groq его предлагает, Gemini или встроенный поиск Groq выполняют, как выбрано в настройках.
+// Команды и разговор: Groq, затем OpenAI (ключ OPENAI_KEY_KEY), затем GigaChat (ключ GIGA_KEY_KEY, если задан), затем резерв, затем Yandex (через облачную функцию). Поиск в интернете — действие web_search: Groq его предлагает, Gemini или встроенный поиск Groq выполняют, как выбрано в настройках.
 // «задача: …» в модель не уходит: задачу добавляет Google-хаб (window.googleHubAddTask, google-hub.js).
 // Команда климата уходит в очередь лаунчера (enqueueEnumCommand). Список команд совпадает с ALLOWED ниже.
 // Окна, люк, шторка, багажник и центральный замок: отдельный список CAR_ACTIONS (action.name = car_command). Выполняются сразу,
@@ -33,6 +33,11 @@
   const GIGA_KEY_KEY = "generic_launcher_assistant_gigachat_key_v1";     // ключ авторизации GigaChat (Basic): уходит только на адреса Сбера
   const GIGA_OAUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth";
   const GIGA_CHAT_URL = "https://gigachat.devices.sberbank.ru/api/v1/chat/completions";
+  const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
+  const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";   // поиск OpenAI (встроенный web_search)
+  const DEFAULT_OPENAI_MODEL = "gpt-6-luna";   // ключ OpenAI уходит только на адреса api.openai.com
+  const OPENAI_KEY_KEY = "generic_launcher_assistant_openai_key_v1";
+  const OPENAI_MODEL_KEY = "generic_launcher_assistant_openai_model_v1";
   const GIGA_MODEL = "GigaChat-2-Max";
   const GIGA_SCOPE = "GIGACHAT_API_PERS";
   // Схемы ответа для GigaChat (response_format типа json_schema, как в SDK gigachat): reply — текст, action — действие.
@@ -41,7 +46,7 @@
   const GIGA_SCHEMA_UNION = { type: "object", properties: { reply: { type: "string" }, action: { type: ["object", "null"] } }, required: ["reply", "action"] };
   const GIGA_SCHEMA_PLAIN = { type: "object", properties: { reply: { type: "string" }, action: { type: "object" } }, required: ["reply"] };
   const GIGA_SCHEMAS = [GIGA_SCHEMA_UNION, GIGA_SCHEMA_PLAIN];
-  const SEARCH_KEY = "generic_launcher_assistant_search_v1";   // поиск в интернете: "off", "gemini" (Gemini с Google) или "groq" (встроенный поиск Groq)
+  const SEARCH_KEY = "generic_launcher_assistant_search_v1";   // поиск в интернете: "off", "gemini" (Gemini с Google) или "groq" (встроенный поиск Groq), "openai" (встроенный поиск OpenAI)
   const SEARCH_GROQ_MODEL = "openai/gpt-oss-120b";              // у этой модели Groq есть встроенный browser_search
   const GEMINI_HOST = "https://generativelanguage.googleapis.com/";
   const SEARCH_TIMEOUT_MS = 25000;                             // поиск и ответ по его результатам дольше обычного запроса
@@ -338,8 +343,9 @@
     '<div class="set-block"><h4 class="set-block-title">Кто отвечает на разговор и команды</h4>' +
     '<p class="set-block-note">Отвечают по очереди сверху вниз. Выключенный провайдер пропускается, ключи и адреса при этом не удаляются.</p>' +
     SWITCH_ROW("assistant-use-groq", "Groq", "Отвечает первым") +
-    SWITCH_ROW("assistant-use-giga", "GigaChat", "Если Groq не ответил") +
-    SWITCH_ROW("assistant-use-backup", "Резервный провайдер", "Если не ответили Groq и GigaChat") +
+    SWITCH_ROW("assistant-use-openai", "OpenAI (ChatGPT)", "Если Groq не ответил") +
+    SWITCH_ROW("assistant-use-giga", "GigaChat", "Если Groq и OpenAI не ответили") +
+    SWITCH_ROW("assistant-use-backup", "Резервный провайдер", "Если не ответили Groq, OpenAI и GigaChat") +
     SWITCH_ROW("assistant-use-yandex", "Yandex", "Последним, через облачную функцию") +
     '</div>' +
     '<div class="set-block"><h4 class="set-block-title">Голосовой ввод</h4>' +
@@ -351,6 +357,9 @@
       FIELD_ROW("Ключ", "Начинается с gsk_", SECRET_FIELD("assistant-key")) +
       FIELD_ROW("Основная модель", "По умолчанию " + DEFAULT_MODEL, TEXT_FIELD("assistant-model", ' placeholder="' + DEFAULT_MODEL + '"')) +
       FIELD_ROW("Запасная модель", "По умолчанию " + DEFAULT_FALLBACK_MODEL, TEXT_FIELD("assistant-fallback", ' placeholder="' + DEFAULT_FALLBACK_MODEL + '"'))) +
+    FOLD_BLOCK("OpenAI (ChatGPT)", "openai",
+      FIELD_ROW("Ключ", "Начинается с sk-. Уходит только на api.openai.com", SECRET_FIELD("assistant-openai-key")) +
+      FIELD_ROW("Модель", "По умолчанию " + DEFAULT_OPENAI_MODEL, TEXT_FIELD("assistant-openai-model", ' placeholder="' + DEFAULT_OPENAI_MODEL + '"'))) +
     FOLD_BLOCK("Резервный провайдер", "backup",
       FIELD_ROW("Адрес", "https://…/chat/completions, только https", TEXT_FIELD("assistant-backup-url")) +
       FIELD_ROW("Ключ", "Уходит только на этот адрес", SECRET_FIELD("assistant-backup-key")) +
@@ -361,7 +370,7 @@
       FIELD_ROW("Адрес функции", "https://…, только https", TEXT_FIELD("assistant-yandex-url")) +
       FIELD_ROW("Секрет функции", "Уходит только на адрес функции", SECRET_FIELD("assistant-yandex-secret"))) +
     FOLD_BLOCK("Поиск и память", "search",
-      FIELD_ROW("Поиск в интернете", "Для вопросов о новостях, ценах и фактах", '<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option><option value="groq">Groq (встроенный поиск, ключ Groq)</option><option value="yandex">Yandex Search API (через функцию)</option></select>') +
+      FIELD_ROW("Поиск в интернете", "Для вопросов о новостях, ценах и фактах", '<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option><option value="groq">Groq (встроенный поиск, ключ Groq)</option><option value="openai">OpenAI (встроенный поиск, ключ OpenAI)</option><option value="yandex">Yandex Search API (через функцию)</option></select>') +
       FIELD_ROW("Что ассистент помнит", "По одной записи в строке", '<textarea class="assistant-memory" rows="4"></textarea>')) +
     '<div class="set-row set-actions"><button type="button" class="primary assistant-save">Сохранить</button></div><p class="set-note assistant-settings-note"></p></div>'
   );
@@ -443,7 +452,7 @@
     // Переключатели действуют сразу, без «Сохранить». onchange, а не addEventListener: окно настроек перерисовывается.
     container.onchange = (event) => {
       if (event.target.classList.contains("assistant-mic-on")) { setMicOn(event.target.checked); return; }
-      const switches = { "assistant-use-groq": "groq", "assistant-use-giga": "gigachat", "assistant-use-backup": "backup", "assistant-use-yandex": "yandex" };
+      const switches = { "assistant-use-groq": "groq", "assistant-use-openai": "openai", "assistant-use-giga": "gigachat", "assistant-use-backup": "backup", "assistant-use-yandex": "yandex" };
       const cls = Object.keys(switches).find(name => event.target.classList.contains(name));
       if (!cls) return;
       setProviderOn(switches[cls], event.target.checked);
@@ -459,18 +468,21 @@
       writeStored(BACKUP_URL_KEY, settingsRoot.querySelector(".assistant-backup-url").value.trim());
       writeStored(BACKUP_KEY_KEY, settingsRoot.querySelector(".assistant-backup-key").value.trim());
       writeStored(BACKUP_MODEL_KEY, settingsRoot.querySelector(".assistant-backup-model").value.trim());
+      writeStored(OPENAI_KEY_KEY, settingsRoot.querySelector(".assistant-openai-key").value.trim());
+      writeStored(OPENAI_MODEL_KEY, settingsRoot.querySelector(".assistant-openai-model").value.trim());
       writeStored(GIGA_KEY_KEY, settingsRoot.querySelector(".assistant-giga-key").value.trim());
       writeStored(YANDEX_URL_KEY, settingsRoot.querySelector(".assistant-yandex-url").value.trim());
       writeStored(YANDEX_SECRET_KEY, settingsRoot.querySelector(".assistant-yandex-secret").value.trim());
       const searchMode = settingsRoot.querySelector(".assistant-search-mode").value;
-      writeStored(SEARCH_KEY, searchMode === "gemini" || searchMode === "groq" || searchMode === "yandex" ? searchMode : "off");
+      writeStored(SEARCH_KEY, searchMode === "gemini" || searchMode === "groq" || searchMode === "openai" || searchMode === "yandex" ? searchMode : "off");
       setMemory(settingsRoot.querySelector(".assistant-memory").value.split("\n"));
       updateFoldStates();
-      const gigaTalks = !!gigaKey() || yandexReady();   // GigaChat или Yandex отвечают, если Groq не ответил
+      const gigaTalks = !!gigaKey() || yandexReady() || !!openaiKey();   // OpenAI, GigaChat или Yandex отвечают, если Groq не ответил
       if (!readStored(KEY_KEY, "") && !readBackup() && !gigaTalks) setSettingsNote("Ключ удалён: ассистент не будет отвечать, пока ключ не задан.");
       else if (readStored(BACKUP_KEY_KEY, "") && !readBackup()) setSettingsNote("Сохранено. Резервный провайдер не включён: адрес должен начинаться с https://.");
       else if (readStored(SEARCH_KEY, "off") === "gemini" && !searchOn()) setSettingsNote("Поиск включён, но резервный провайдер — не Gemini: поиск не работает.");
       else if (readStored(SEARCH_KEY, "off") === "groq" && !searchOn()) setSettingsNote("Поиск через Groq нужен ключ Groq.");
+      else if (readStored(SEARCH_KEY, "off") === "openai" && !searchOn()) setSettingsNote("Поиск через OpenAI нужен ключ OpenAI.");
       else if (readStored(SEARCH_KEY, "off") === "yandex" && !searchOn()) setSettingsNote("Поиск через Yandex: укажите адрес и секрет функции.");
       else setSettingsNote("Сохранено");
   }
@@ -481,6 +493,7 @@
     const foldState = (key, text) => { const el = settingsRoot.querySelector('[data-fold="' + key + '"]'); if (el) el.textContent = text; };
     foldState("groq", readStored(KEY_KEY, "") ? "Задан" : "Не задан");
     foldState("backup", readStored(BACKUP_KEY_KEY, "") ? "Задан" : "Не задан");
+    foldState("openai", openaiKey() ? "Задан" : "Не задан");
     foldState("giga", gigaKey() ? "Задан" : "Не задан");
     foldState("yandex", yandexReady() ? "Задан" : "Не задан");
     foldState("search", readStored(SEARCH_KEY, "off") === "off" ? "Выключен" : "Включён");
@@ -493,11 +506,14 @@
     settingsRoot.querySelector(".assistant-backup-url").value = readStored(BACKUP_URL_KEY, DEFAULT_BACKUP_URL);
     settingsRoot.querySelector(".assistant-backup-key").value = readStored(BACKUP_KEY_KEY, "");
     settingsRoot.querySelector(".assistant-backup-model").value = readStored(BACKUP_MODEL_KEY, DEFAULT_BACKUP_MODEL);
+    settingsRoot.querySelector(".assistant-openai-key").value = readStored(OPENAI_KEY_KEY, "");
+    settingsRoot.querySelector(".assistant-openai-model").value = readStored(OPENAI_MODEL_KEY, DEFAULT_OPENAI_MODEL);
     settingsRoot.querySelector(".assistant-giga-key").value = readStored(GIGA_KEY_KEY, "");
     settingsRoot.querySelector(".assistant-yandex-url").value = readStored(YANDEX_URL_KEY, "");
     settingsRoot.querySelector(".assistant-yandex-secret").value = readStored(YANDEX_SECRET_KEY, "");
     settingsRoot.querySelector(".assistant-search-mode").value = readStored(SEARCH_KEY, "off");
     settingsRoot.querySelector(".assistant-use-groq").checked = !providerOff("groq");
+    settingsRoot.querySelector(".assistant-use-openai").checked = !providerOff("openai");
     settingsRoot.querySelector(".assistant-use-giga").checked = !providerOff("gigachat");
     settingsRoot.querySelector(".assistant-use-backup").checked = !providerOff("backup");
     settingsRoot.querySelector(".assistant-use-yandex").checked = !providerOff("yandex");
@@ -844,13 +860,16 @@
   // Один запрос к OpenAI-совместимому адресу: Groq или резервный провайдер. При ошибке бросает исключение с полем status
   // (если сервер ответил), а если ответа нет дольше REQUEST_TIMEOUT_MS — с полем timeout.
   // stream (необязательно): { onText(полный текст), restart() }. С ним ответ идёт потоком, таймаут считается между кусками.
-  async function callModel(url, model, key, messages, stream) {
+  async function callModel(url, model, key, messages, stream, openai) {
     const controller = new AbortController();
     let timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
       // Старые WebView без ReadableStream потоком не пользуются: запрос уходит как раньше.
       const streaming = !!stream && typeof ReadableStream === "function";
-      const body = { model, messages, temperature: 0.3, max_tokens: 4096, response_format: { type: "json_object" } };
+      // У OpenAI новые модели принимают max_completion_tokens и не всегда temperature; у остальных запрос прежний.
+      const body = openai
+        ? { model, messages, max_completion_tokens: 4096, response_format: { type: "json_object" } }
+        : { model, messages, temperature: 0.3, max_tokens: 4096, response_format: { type: "json_object" } };
       if (streaming) body.stream = true;
       const response = await fetch(url, {
         method: "POST",
@@ -897,6 +916,8 @@
   // GigaChat (Сбер). Ключ авторизации меняем на токен (около получаса); токен держим только в памяти. Ключ уходит только на адреса Сбера.
   // Ответ читаем как у Groq; JSON-режима у GigaChat нет, формат задаёт промпт.
   function gigaKey() { return readStored(GIGA_KEY_KEY, "").trim().replace(/^Basic\s+/i, ""); }
+  function openaiKey() { return readStored(OPENAI_KEY_KEY, "").trim(); }
+  function openaiModel() { return readStored(OPENAI_MODEL_KEY, DEFAULT_OPENAI_MODEL).trim() || DEFAULT_OPENAI_MODEL; }
 
   // Yandex через облачную функцию-посредника: адрес и секрет из настроек. Адрес — только https.
   function yandexUrl() { const url = readStored(YANDEX_URL_KEY, "").trim(); return /^https:\/\//i.test(url) ? url : ""; }
@@ -1039,7 +1060,7 @@
   }
 
   // Поиск выбран и настроен: «gemini» — Gemini с Google (резервный провайдер — адрес Gemini; ключ Gemini уходит только в Google),
-  // «groq» — встроенный поиск Groq (нужен ключ Groq). Иначе null.
+  // «groq» — встроенный поиск Groq (нужен ключ Groq), «openai» — встроенный поиск OpenAI (нужен ключ OpenAI). Иначе null.
   function searchProvider() {
     const mode = readStored(SEARCH_KEY, "off");
     if (mode === "groq") {
@@ -1050,6 +1071,7 @@
       const backup = readBackup();
       return backup && backup.url.startsWith(GEMINI_HOST) ? { kind: "gemini", model: backup.model, key: backup.key } : null;
     }
+    if (mode === "openai") return openaiKey() ? { kind: "openai", model: openaiModel(), key: openaiKey() } : null;
     if (mode === "yandex") return yandexReady() ? { kind: "yandex", model: "", key: "" } : null;
     return null;
   }
@@ -1149,6 +1171,54 @@
     }
   }
 
+  // Поиск через OpenAI: Responses API со встроенным web_search. Текст ответа и ссылки берём из аннотаций url_citation.
+  // Ключ уходит только на api.openai.com. Ответ обычный текст, JSON-схемы здесь нет.
+  async function callOpenAISearch(model, key, messages) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SEARCH_TIMEOUT_MS);
+    try {
+      const instructions = messages.filter(m => m.role === "system").map(m => m.content).join("\n");
+      const input = messages.filter(m => m.role !== "system").map(m => ({ role: m.role, content: m.content }));
+      const response = await fetch(OPENAI_RESPONSES_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + key },
+        body: JSON.stringify({ model: String(model || DEFAULT_OPENAI_MODEL), instructions, input, tools: [{ type: "web_search" }], max_output_tokens: 4096 }),
+        signal: controller.signal
+      });
+      if (!response.ok) {
+        const error = new Error("HTTP " + response.status);
+        error.status = response.status;
+        error.detail = await groqErrorDetail(response);
+        throw error;
+      }
+      const data = await response.json();
+      let text = "";
+      const sources = [];
+      for (const item of Array.isArray(data.output) ? data.output : []) {
+        if (item.type !== "message") continue;
+        for (const part of Array.isArray(item.content) ? item.content : []) {
+          if (part.type !== "output_text") continue;
+          text += part.text || "";
+          for (const note of Array.isArray(part.annotations) ? part.annotations : []) {
+            if (note.type === "url_citation" && note.url && !sources.includes(note.url)) sources.push(note.url);
+          }
+        }
+      }
+      if (!text.trim()) throw new Error("Пустой ответ от модели");
+      return { text: text.trim(), sources };
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        const timeout = new Error("Модель не ответила вовремя");
+        timeout.timeout = true;
+        throw timeout;
+      }
+      if (error instanceof TypeError) error.network = true;
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   // Запрос к облачной функции-посреднику Yandex (action: chat или search). Прямые запросы из браузера к Yandex Cloud не поддерживаются,
   // поэтому идём через функцию. Тело — text/plain без заголовков: такой запрос не требует предварительной проверки CORS.
   // Ключи Yandex лежат в самой функции; сюда уходят только её адрес и общий секрет.
@@ -1188,17 +1258,18 @@
     }
   }
 
-  // Порядок провайдеров для одного запроса: Groq, затем GigaChat, затем резервный провайдер, затем Yandex. Одинаково для всех запросов:
+  // Порядок провайдеров для одного запроса: Groq, затем OpenAI, затем GigaChat, затем резервный провайдер, затем Yandex. Одинаково для всех запросов:
   // все фразы сначала у Groq. Поиск в интернете — отдельным действием web_search, а не порядком провайдеров.
   // Провайдер без ключа или без настроенного адреса в список не попадает; пустой список — ни одного ключа.
   function providerOrder() {
-    return ["groq", "gigachat", "backup", "yandex"].filter(hasProvider);
+    return ["groq", "openai", "gigachat", "backup", "yandex"].filter(hasProvider);
   }
 
   // Провайдер доступен, если у него есть ключ (и для резерва — настроенный адрес и модель).
   function hasProvider(name) {
     if (providerOff(name)) return false;   // выключен переключателем в настройках
     if (name === "groq") return !!readStored(KEY_KEY, "").trim();
+    if (name === "openai") return !!openaiKey();
     if (name === "gigachat") return !!gigaKey();
     if (name === "yandex") return yandexReady();
     return !!readBackup();
@@ -1216,6 +1287,7 @@
       try {
         if (name === "groq") return await askModel(readStored(KEY_KEY, "").trim(), messages, stream);
         if (name === "gigachat") return await askGigaChat(messages);
+        if (name === "openai") return await callModel(OPENAI_URL, openaiModel(), openaiKey(), messages, stream, true);
         if (name === "yandex") return (await callYandexFunction({ action: "chat", messages })).text;
         const backup = readBackup();
         if (!backup) throw new Error("Резервный провайдер не задан");
@@ -1230,6 +1302,7 @@
       error.backup = failed[0] === "backup";
       error.gigachat = failed[0] === "gigachat";
       error.yandex = failed[0] === "yandex";
+      error.openai = failed[0] === "openai";
       throw error;
     }
     // Не ответили несколько провайдеров: ошибка перечисляет каждого.
@@ -1572,13 +1645,14 @@
       try {
         const result = provider.kind === "yandex"
           ? await callYandexFunction({ action: "search", query: action.query })
-          : await (provider.kind === "groq" ? callGroqSearch : callGeminiSearch)(provider.model, provider.key, [
+          : await (provider.kind === "openai" ? callOpenAISearch : provider.kind === "groq" ? callGroqSearch : callGeminiSearch)(provider.model, provider.key, [
           { role: "system", content: "Отвечай по-русски, коротко и по делу, без markdown. Опирайся на результаты поиска и ничего не выдумывай." },
           { role: "user", content: action.query }
         ]);
         addBubble("assistant", result.sources.length ? result.text + "\n\nИсточники: " + result.sources.join(", ") : result.text);
       } catch (error) {
         if (provider.kind === "yandex") error.yandex = true;
+        if (provider.kind === "openai") error.openai = true;
         console.error("[Generic Launcher] assistant search", error);
         addBubble("system", failureText(error));
       }
@@ -1674,13 +1748,14 @@
   // Что показать, если модель не ответила: ключ, лимит или связь. Ошибка резервного провайдера называет его.
   function failureText(error) {
     if (error && error.both) {
-      const label = { groq: "Groq", backup: "Резервный провайдер", gigachat: "GigaChat", yandex: "Yandex" };
+      const label = { groq: "Groq", openai: "OpenAI", backup: "Резервный провайдер", gigachat: "GigaChat", yandex: "Yandex" };
       return "Ассистент недоступен. " + error.parts.map(part => label[part.name] + ": " + reasonOf(part.error)).join(". ") + ".";
     }
     const isYandex = !!(error && error.yandex);
-    const who = error && error.backup ? "Резервный провайдер" : error && error.gigachat ? "GigaChat" : isYandex ? "Yandex" : "Groq";
-    const whom = error && error.backup ? "резервного провайдера" : error && error.gigachat ? "GigaChat" : isYandex ? "Yandex" : "Groq";
-    const withWho = error && error.backup ? "резервным провайдером" : error && error.gigachat ? "GigaChat" : isYandex ? "Yandex" : "Groq";
+    const isOpenAI = !!(error && error.openai);
+    const who = error && error.backup ? "Резервный провайдер" : error && error.gigachat ? "GigaChat" : isYandex ? "Yandex" : isOpenAI ? "OpenAI" : "Groq";
+    const whom = error && error.backup ? "резервного провайдера" : error && error.gigachat ? "GigaChat" : isYandex ? "Yandex" : isOpenAI ? "OpenAI" : "Groq";
+    const withWho = error && error.backup ? "резервным провайдером" : error && error.gigachat ? "GigaChat" : isYandex ? "Yandex" : isOpenAI ? "OpenAI" : "Groq";
     if (error && error.status === 401) return who + " не принял ключ. Проверьте его во вкладке «Ассистент» в Настройках.";
     if (error && error.status === 429) return "Лимит " + whom + " исчерпан. Попробуйте позже.";
     if (error && error.timeout) return who + " не ответил вовремя. Попробуйте ещё раз.";
@@ -1765,7 +1840,7 @@
     }
     const order = providerOrder();
     if (!order.length) {
-      addBubble("system", "Ключ Groq не задан: укажите его во вкладке «Ассистент» в Настройках.");
+      addBubble("system", "Ни один провайдер не настроен: укажите ключ во вкладке «Ассистент» в Настройках.");
       return;
     }
     busy = true;
