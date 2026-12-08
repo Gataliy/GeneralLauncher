@@ -2070,3 +2070,51 @@ body.player-expanded .player-widget.expanded .track-like:disabled { opacity: .45
   backdrop-filter: blur(18px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
 }
+/* Вкладки (страницы и окно «Настройки»): читаемый текст у неактивных, у выбранной есть заливка и обводка.
+   Без заливки выбранная вкладка была прозрачной и выглядела мутно. Размеры не меняются: обводка 1px и раньше была. */
+:root[data-style="glass"]:not([data-theme="light"]) body:not(.player-expanded) :is(.page-tabs button:not(.active), .add-slot-button, #open-settings) {
+  background: rgba(16, 26, 40, .62) !important;
+  border-color: rgba(255, 255, 255, .18) !important;
+  color: #dbe5f0 !important;
+}
+:root[data-style="glass"]:not([data-theme="light"]) body:not(.player-expanded) .page-tabs button.active {
+  background: linear-gradient(150deg, rgba(111, 195, 250, .30), rgba(111, 195, 250, .14)), rgba(16, 26, 40, .72) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+  border: 1px solid rgba(160, 215, 255, .75) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25) !important;
+  color: #ffffff !important;
+}
+:root[data-style="glass"]:not([data-theme="light"]) .set-tabs button:not(.active) {
+  background: rgba(16, 26, 40, .62) !important;
+  border-color: rgba(255, 255, 255, .18) !important;
+  color: #dbe5f0 !important;
+}
+:root[data-style="glass"]:not([data-theme="light"]) .set-tabs button.active {
+  background: linear-gradient(150deg, rgba(111, 195, 250, .30), rgba(111, 195, 250, .14)), rgba(16, 26, 40, .72) !important;
+  border-color: rgba(160, 215, 255, .75) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25) !important;
+  color: #ffffff !important;
+}
+:root[data-style="glass"][data-theme="light"] body:not(.player-expanded) :is(.page-tabs button:not(.active), .add-slot-button, #open-settings) {
+  background: rgba(255, 255, 255, .74) !important;
+  border-color: rgba(27, 38, 64, .18) !important;
+  color: #1c2736 !important;
+}
+:root[data-style="glass"][data-theme="light"] body:not(.player-expanded) .page-tabs button.active {
+  background: linear-gradient(150deg, rgba(47, 111, 209, .24), rgba(47, 111, 209, .12)) !important;
+  border: 1px solid rgba(47, 111, 209, .7) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6) !important;
+  color: #1b2640 !important;
+}
+:root[data-style="glass"][data-theme="light"] .set-tabs button:not(.active) {
+  background: rgba(255, 255, 255, .74) !important;
+  border-color: rgba(27, 38, 64, .18) !important;
+  color: #1c2736 !important;
+}
+:root[data-style="glass"][data-theme="light"] .set-tabs button.active {
+  background: linear-gradient(150deg, rgba(47, 111, 209, .24), rgba(47, 111, 209, .12)) !important;
+  border-color: rgba(47, 111, 209, .7) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6) !important;
+  color: #1b2640 !important;
+}
