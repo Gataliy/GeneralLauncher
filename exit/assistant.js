@@ -75,6 +75,7 @@
   const CONFIRM_TTL_MS = 5 * 60 * 1000; // карточку «Да/Нет» можно нажать в течение этого времени
   const THINK_TIMEOUT_MS = 30000;     // с режимом «думать дольше» ответ ждём дольше, чем REQUEST_TIMEOUT_MS
   const CALL_RETRY_WAIT_MS = [1000, 3000]; // при 429 и 5xx повторяем запрос дважды с короткой паузой: водитель не ждёт дольше
+  const RACE_WAIT_MS = 3000;          // Groq и ChatGPT идут вместе: если Groq за это время не начал отвечать, подключаем ChatGPT
   const AHEAD_LEAD_MS = 60 * 60 * 1000; // за сколько до события греем машину
   const AHEAD_COLD_C = 3;             // греем, когда снаружи не выше этого (°C)
   const NEWS_IN_PROMPT_MAX = 10;      // заголовки новостей в контексте
@@ -1008,6 +1009,11 @@
     // Модель уже отказала в роли system: дальше инструкции идут в сообщении пользователя.
     if (systemRejected.has(model)) messages = withoutSystemRole(messages);
     const controller = new AbortController();
+    // Гонка провайдеров: если другой ответ пришёл раньше, этот запрос отменяем и его текст не используем.
+    if (stream && stream.signal) {
+      if (stream.signal.aborted) controller.abort();
+      else stream.signal.addEventListener("abort", () => controller.abort(), { once: true });
+    }
     // «Думать дольше» — для OpenAI и Groq; резервный адрес получает запрос прежним.
     const think = !plain && thinkLonger() && (!!openai || url === GROQ_URL) && !thinkRejected.has(model);
     let timer = setTimeout(() => controller.abort(), think ? THINK_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
@@ -1463,12 +1469,77 @@
     return !!readBackup();
   }
 
+  // Groq и ChatGPT вместе: сначала Groq. Если за RACE_WAIT_MS он не начал присылать текст, подключаем ChatGPT.
+  // Если Groq не ответил вовсе, ChatGPT подключается сразу. Побеждает первый полный ответ, второй отменяем.
+  // Текст в реплику выводит только один провайдер (owner), поэтому части двух ответов не смешиваются.
+  // Возвращает { text } или { errors }: тогда askAnyModel пробует остальных провайдеров.
+  function askRace(messages, stream) {
+    return new Promise(resolve => {
+      const errors = {};
+      const aborts = { groq: new AbortController(), openai: new AbortController() };
+      let owner = "groq";
+      let shown = false;
+      let groqStarted = false;
+      let openStarted = false;
+      let done = false;
+      const timer = setTimeout(() => { if (!groqStarted) startOpenAI(); }, RACE_WAIT_MS);
+      const viewer = name => ({
+        signal: aborts[name].signal,
+        onText(partial) {
+          if (done) return;
+          if (name === "groq" && !groqStarted) { groqStarted = true; clearTimeout(timer); }
+          if (name !== owner || !stream) return;
+          shown = true;
+          stream.onText(partial);
+        },
+        restart() {
+          if (done || name !== owner || !stream) return;
+          shown = false;
+          stream.restart();
+        }
+      });
+      const finish = result => { done = true; clearTimeout(timer); resolve(result); };
+      function won(name, text) {
+        if (done) return;
+        aborts[name === "groq" ? "openai" : "groq"].abort();
+        if (name === "openai" && shown && stream) stream.restart();
+        finish({ text });
+      }
+      function failed(name, error) {
+        if (done) return;
+        errors[name] = error;
+        if (name === "groq") {
+          owner = "openai";
+          if (shown && stream) { shown = false; stream.restart(); }
+          if (!openStarted) { setNote("Пробую запасной провайдер…"); startOpenAI(); }
+        }
+        if (errors.groq && errors.openai) finish({ errors });
+      }
+      function startOpenAI() {
+        if (openStarted || done) return;
+        openStarted = true;
+        callModel(OPENAI_URL, openaiModel(), openaiKey(), messages, viewer("openai"), true)
+          .then(text => won("openai", text), error => failed("openai", error));
+      }
+      askModel(readStored(KEY_KEY, "").trim(), messages, viewer("groq"))
+        .then(text => won("groq", text), error => failed("groq", error));
+    });
+  }
+
   // Пробует провайдеров по порядку из order: первый ответ побеждает. Если никто не ответил, ошибка называет каждого.
   // Одна попытка: ошибка помечается полем backup (true, если это резервный провайдер). Несколько: поле both и список parts (каждый провайдер со своей ошибкой).
   async function askAnyModel(order, messages, stream) {
     const errors = {};
     lastSources = [];
-    for (let i = 0; i < order.length; i++) {
+    let start = 0;
+    // Groq и ChatGPT идут вместе, если оба подключены и стоят первыми; остальных пробуем по очереди, как раньше.
+    if (order[0] === "groq" && order[1] === "openai") {
+      const race = await askRace(messages, stream);
+      if (race.text) return race.text;
+      Object.assign(errors, race.errors);
+      start = 2;
+    }
+    for (let i = start; i < order.length; i++) {
       const name = order[i];
       if (i > 0) setNote("Пробую запасной провайдер…");
       if (stream) stream.restart();
