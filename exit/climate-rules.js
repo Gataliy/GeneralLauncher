@@ -10,12 +10,13 @@
 
   const LIMITS = {
     "cold:temp": [-30, 10], "warm:temp": [15, 40],
+    "cold:driverTemp": [16, 30], "cold:passengerTemp": [16, 30],
     "cold:level": [1, 3], "warm:level": [1, 3],
     "cold:fan": [0, 10], "warm:fan": [0, 10]
   };
   const DEFAULTS = {
     enabled: false,
-    cold: { temp: 5, seats: [true, true, true, true], level: 2, wheel: true, windshield: true, rear: true, fan: 0 },
+    cold: { temp: 5, seats: [true, true, true, true], level: 2, wheel: true, windshield: true, rear: true, fan: 0, driverTemp: null, passengerTemp: null, air: [] },
     warm: { temp: 25, seats: [true, true, true, true], level: 2, fan: 0 }
   };
 
@@ -38,6 +39,18 @@
   }
   function clamp(value, [min, max]) { return Math.min(max, Math.max(min, Math.round(value))); }
   function flag(value, fallback) { return typeof value === "boolean" ? value : fallback; }
+  // Температура зоны: null — не менять. Иначе число в пределах, шаг 0.5.
+  function tempOrNull(value, [min, max]) {
+    const n = Number(value);
+    if (value === null || value === undefined || value === "" || !Number.isFinite(n)) return null;
+    return Math.min(max, Math.max(min, Math.round(n * 2) / 2));
+  }
+  // Обдув: любое сочетание направлений (лицо, ноги, стекло); пусто — не менять.
+  const AIR_MODES = ["face", "feet", "windshield"];
+  function airModes(list) { return Array.isArray(list) ? AIR_MODES.filter(mode => list.includes(mode)) : []; }
+  function airKey(list) { return airModes(list).join("+"); }
+  // Номера обдува (climate_set_air_mode, 0–6) пока не расшифрованы: null — не отправляем. Заполнить, когда станут известны.
+  const AIR_MODE_NUMBER = { face: null, feet: null, windshield: null, "face+feet": null, "face+windshield": null, "feet+windshield": null, "face+feet+windshield": null };
 
   // Приводим настройки к допустимым значениям: что испорчено или отсутствует, берём по умолчанию.
   function clean(raw) {
@@ -55,7 +68,10 @@
         wheel: flag(cold.wheel, d.cold.wheel),
         windshield: flag(cold.windshield, d.cold.windshield),
         rear: flag(cold.rear, d.cold.rear),
-        fan: clamp(num(cold.fan, d.cold.fan), LIMITS["cold:fan"])
+        fan: clamp(num(cold.fan, d.cold.fan), LIMITS["cold:fan"]),
+        driverTemp: tempOrNull(cold.driverTemp, LIMITS["cold:driverTemp"]),
+        passengerTemp: tempOrNull(cold.passengerTemp, LIMITS["cold:passengerTemp"]),
+        air: airModes(cold.air)
       },
       warm: {
         temp: clamp(num(warm.temp, d.warm.temp), LIMITS["warm:temp"]),
@@ -155,6 +171,18 @@
     });
     // Та же команда, что у слота вентилятора на главном экране.
     if (cfg[group].fan > 0) enqueueEnumCommand("profile:climate_fan_" + cfg[group].fan, "Вентилятор климата: " + cfg[group].fan);
+    if (group === "cold") sendColdSettings();
+  }
+
+  // Температура водителя и пассажира и обдув из холодного диапазона. Не заданное (null) не трогаем.
+  function sendColdSettings() {
+    if (!bridge.has("requestCarCommandAsync")) return;
+    [[1, cfg.cold.driverTemp], [2, cfg.cold.passengerTemp]].forEach(([zone, value]) => {
+      if (value == null) return;
+      bridge.requestCarCommandAsync("cl_tset_" + zone + "_" + Date.now(), JSON.stringify({ cmd: "climate_set_temperature", zone, value }));
+    });
+    const number = cfg.cold.air.length ? AIR_MODE_NUMBER[airKey(cfg.cold.air)] : null;
+    if (number != null) bridge.requestCarCommandAsync("cl_air_" + Date.now(), JSON.stringify({ cmd: "climate_set_air_mode", value: number }));
   }
 
   function release() {
@@ -217,6 +245,7 @@
   }
 
   window.climateRulesGet = () => JSON.parse(JSON.stringify(cfg));
+  window.climateRulesAirReady = () => Object.values(AIR_MODE_NUMBER).every(number => number != null);
   window.climateRulesUpdate = update;
   setInterval(tick, CHECK_MS);
   setTimeout(tick, 5_000);
