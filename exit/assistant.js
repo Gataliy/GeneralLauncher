@@ -74,6 +74,7 @@
   const CHAIN_MAX = 4;                // шагов в одном ответе (поле actions)
   const CONFIRM_TTL_MS = 5 * 60 * 1000; // карточку «Да/Нет» можно нажать в течение этого времени
   const THINK_TIMEOUT_MS = 30000;     // с режимом «думать дольше» ответ ждём дольше, чем REQUEST_TIMEOUT_MS
+  const CALL_RETRY_WAIT_MS = [1000, 3000]; // при 429 и 5xx повторяем запрос дважды с короткой паузой: водитель не ждёт дольше
   const AHEAD_LEAD_MS = 60 * 60 * 1000; // за сколько до события греем машину
   const AHEAD_COLD_C = 3;             // греем, когда снаружи не выше этого (°C)
   const NEWS_IN_PROMPT_MAX = 10;      // заголовки новостей в контексте
@@ -991,7 +992,7 @@
   // (если сервер ответил), а если ответа нет дольше REQUEST_TIMEOUT_MS — с полем timeout.
   // stream (необязательно): { onText(полный текст), restart() }. С ним ответ идёт потоком, таймаут считается между кусками.
   // plain: повтор без режима «думать дольше» (если модель не приняла reasoning_effort).
-  async function callModel(url, model, key, messages, stream, openai, plain) {
+  async function callModel(url, model, key, messages, stream, openai, plain, retries = 0) {
     // Модель уже отказала в роли system: дальше инструкции идут в сообщении пользователя.
     if (systemRejected.has(model)) messages = withoutSystemRole(messages);
     const controller = new AbortController();
@@ -1028,6 +1029,12 @@
           systemRejected.add(model);
           clearTimeout(timer);
           return await callModel(url, model, key, withoutSystemRole(messages), stream, openai, plain);
+        }
+        // Лимит или перегрузка сервера: короткая пауза и повтор, не больше двух раз; дольше ждать нельзя.
+        if ((response.status === 429 || response.status >= 500) && retries < CALL_RETRY_WAIT_MS.length) {
+          clearTimeout(timer);
+          await new Promise(resolve => setTimeout(resolve, CALL_RETRY_WAIT_MS[retries]));
+          return await callModel(url, model, key, messages, stream, openai, plain, retries + 1);
         }
         const error = new Error("HTTP " + response.status);
         error.status = response.status;
