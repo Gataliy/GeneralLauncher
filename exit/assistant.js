@@ -301,10 +301,18 @@
   const MIC_KEY = "generic_launcher_assistant_mic_v1";
   function micOn() { return readStored(MIC_KEY, "on") !== "off"; }
   function micAvailable() { return typeof (window.SpeechRecognition || window.webkitSpeechRecognition) === "function"; }
+  // Голосовой режим: кнопка микрофона ведёт разговор через OpenAI Realtime (assistant-voice.js). По умолчанию выключен.
+  const VOICE_KEY = "generic_launcher_assistant_voice_v1";
+  function voiceOn() { return readStored(VOICE_KEY, "off") === "on"; }
+  function setVoiceOn(on) {
+    writeStored(VOICE_KEY, on ? "on" : "off");
+    const mic = document.querySelector("#assistant-sheet .assistant-mic");
+    if (mic) mic.hidden = !(micOn() || on);
+  }
   function setMicOn(on) {
     writeStored(MIC_KEY, on ? "on" : "off");
     const mic = document.querySelector("#assistant-sheet .assistant-mic");
-    if (mic) mic.hidden = !on;
+    if (mic) mic.hidden = !(on || voiceOn());
   }
 
   // Запись о пользователе: одна строка, без лишних пробелов, не длиннее MEMORY_FACT_MAX; без повторов и не больше MEMORY_MAX.
@@ -369,6 +377,7 @@
     SWITCH_ROW("assistant-mic-on", "Кнопка микрофона в чате", "Текст из микрофона попадает в поле ввода") +
     '<p class="set-block-note">Отправляете его кнопкой «Отправить». Если в чате пишет «Нет разрешения на микрофон», разрешите лаунчеру доступ к микрофону в настройках магнитолы.</p>' +
     '<p class="set-block-note assistant-mic-status"></p>' +
+    SWITCH_ROW("assistant-voice-on", "Голосовой режим", "Распознанная речь сразу уходит ассистенту, ответ читается вслух. Нужен ключ OpenAI") +
     '</div>' +
     FOLD_BLOCK("Groq", "groq",
       FIELD_ROW("Ключ", "Начинается с gsk_", SECRET_FIELD("assistant-key")) +
@@ -433,7 +442,7 @@
     // Закрытие по подложке, как у плейлиста.
     sheet.addEventListener("click", event => { if (event.target === sheet) { stopListening(); sheet.hidden = true; } });
     sheet.querySelector(".assistant-mic").addEventListener("click", toggleMic);
-    sheet.querySelector(".assistant-mic").hidden = !micOn();
+    sheet.querySelector(".assistant-mic").hidden = !(micOn() || voiceOn());
     sheet.querySelector(".assistant-form").addEventListener("submit", event => {
       event.preventDefault();
       const input = sheet.querySelector(".assistant-input");
@@ -471,6 +480,7 @@
       if (event.target.classList.contains("assistant-think-on")) { writeStored(THINK_KEY, event.target.checked ? "1" : "0"); setSettingsNote("Сохранено"); return; }
       if (event.target.classList.contains("assistant-ahead-on")) { writeStored(AHEAD_KEY, event.target.checked ? "1" : "0"); setSettingsNote("Сохранено"); return; }
       if (event.target.classList.contains("assistant-mic-on")) { setMicOn(event.target.checked); return; }
+      if (event.target.classList.contains("assistant-voice-on")) { setVoiceOn(event.target.checked); return; }
       const switches = { "assistant-use-groq": "groq", "assistant-use-openai": "openai", "assistant-use-giga": "gigachat", "assistant-use-backup": "backup", "assistant-use-yandex": "yandex" };
       const cls = Object.keys(switches).find(name => event.target.classList.contains(name));
       if (!cls) return;
@@ -537,6 +547,7 @@
     settingsRoot.querySelector(".assistant-use-backup").checked = !providerOff("backup");
     settingsRoot.querySelector(".assistant-use-yandex").checked = !providerOff("yandex");
     settingsRoot.querySelector(".assistant-mic-on").checked = micOn();
+    settingsRoot.querySelector(".assistant-voice-on").checked = voiceOn();
     settingsRoot.querySelector(".assistant-think-on").checked = thinkLonger();
     settingsRoot.querySelector(".assistant-ahead-on").checked = aheadOn();
     settingsRoot.querySelector(".assistant-mic-status").textContent = micAvailable() ? "" : "На этой магнитоле распознавание речи недоступно: кнопка микрофона не заработает.";
@@ -2654,6 +2665,7 @@
   }
 
   function stopListening() {
+    if (window.assistantVoice && window.assistantVoice.isActive()) window.assistantVoice.stop();
     if (!recognizer) return;
     const current = recognizer;
     recognizer = null;
@@ -2666,6 +2678,10 @@
 
   function toggleMic() {
     ensureSheet();
+    if (voiceOn()) {
+      if (window.assistantVoice) window.assistantVoice.toggle(window.assistantVoiceHooks);
+      return;
+    }
     if (recognizer) { recognizer.stop(); return; }
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (typeof Speech !== "function") { setNote("Голосовой ввод на этой магнитоле недоступен."); return; }
@@ -2705,6 +2721,18 @@
       setNote("Голосовой ввод не запустился.");
     }
   }
+
+  // Мост для assistant-voice.js: разговор голосом идёт через ту же ask(), что и текст.
+  window.assistantVoiceHooks = {
+    ask: text => ask(text),
+    openaiKey: () => openaiKey(),
+    note: text => { ensureSheet(); setNote(text); },
+    listening: on => { ensureSheet(); setListening(on); },
+    lastReply: () => {
+      const items = sheet ? sheet.querySelectorAll(".assistant-msg.assistant") : [];
+      return items.length ? items[items.length - 1].textContent : "";
+    }
+  };
 
   // Фильтр слияния плашки и значка: невидимый SVG в документе, на него ссылается CSS (#assistant-cover.has-pill).
   function injectGoo() {
