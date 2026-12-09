@@ -39,8 +39,11 @@
   }
   function clamp(value, [min, max]) { return Math.min(max, Math.max(min, Math.round(value))); }
   function flag(value, fallback) { return typeof value === "boolean" ? value : fallback; }
-  // Температура зоны: null — не менять. Иначе число в пределах, шаг 0.5.
+  // Температура зоны: null — не менять; LO и HI — крайние положения шкалы; иначе число в пределах, шаг 0.5.
+  // На машине LO — 16 °C, HI — 30 °C: в команду уходят эти числа.
+  function tempWire(value) { return value === "LO" ? 16 : value === "HI" ? 30 : value; }
   function tempOrNull(value, [min, max]) {
+    if (value === "LO" || value === "HI") return value;
     const n = Number(value);
     if (value === null || value === undefined || value === "" || !Number.isFinite(n)) return null;
     return Math.min(max, Math.max(min, Math.round(n * 2) / 2));
@@ -179,7 +182,7 @@
     if (!bridge.has("requestCarCommandAsync")) return;
     [[1, cfg.cold.driverTemp], [2, cfg.cold.passengerTemp]].forEach(([zone, value]) => {
       if (value == null) return;
-      bridge.requestCarCommandAsync("cl_tset_" + zone + "_" + Date.now(), JSON.stringify({ cmd: "climate_set_temperature", zone, value }));
+      bridge.requestCarCommandAsync("cl_tset_" + zone + "_" + Date.now(), JSON.stringify({ cmd: "climate_set_temperature", zone, value: tempWire(value) }));
     });
     const number = cfg.cold.air.length ? AIR_MODE_NUMBER[airKey(cfg.cold.air)] : null;
     if (number != null) bridge.requestCarCommandAsync("cl_air_" + Date.now(), JSON.stringify({ cmd: "climate_set_air_mode", value: number }));

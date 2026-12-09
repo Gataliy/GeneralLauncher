@@ -250,6 +250,8 @@
 
   // Климат по погоде (модуль climate-rules.js): температура, сиденья, уровень, обогревы и вентилятор отдельно для холода и тепла.
   const CLIMATE_LIMITS = { "cold:temp": [-30, 10], "warm:temp": [15, 40], "cold:fan": [0, 10], "warm:fan": [0, 10], "cold:driverTemp": [16, 30], "cold:passengerTemp": [16, 30] };
+  const TEMP_SCALE = ["LO", ...Array.from({ length: 29 }, (_, i) => 16 + i * 0.5), "HI"];
+  const tempLabel = v => (v == null ? "—" : v === "LO" || v === "HI" ? v : v + " °C");
   const CLIMATE_SEATS = ["Водитель", "Пассажир", "Сзади слева", "Сзади справа"];
   function renderClimate() {
     if (!window.climateRulesGet) {
@@ -260,7 +262,7 @@
     const step = (group, field, text) => `<span class="scr-step"><button type="button" data-cl="step:${group}:${field}:-1">−</button><b>${text}</b><button type="button" data-cl="step:${group}:${field}:1">+</button></span>`;
     const temp = (group, off) => `<div class="set-line"><span class="set-line-text"><span class="set-line-name">Включать при</span><small>Выключится при ${off} °C</small></span>${step(group, "temp", cfg[group].temp + " °C")}</div>`;
     const fan = group => `<div class="set-line"><span class="set-line-text"><span class="set-line-name">Вентилятор</span><small>Скорость 1–10, 0 — не менять</small></span>${step(group, "fan", cfg[group].fan > 0 ? String(cfg[group].fan) : "не менять")}</div>`;
-    const tempSet = (group, field, name) => `<div class="set-line"><span class="set-line-text"><span class="set-line-name">${name}</span><small>${cfg[group][field] == null ? "Не менять, пока не задано" : "Задано"}</small></span><span class="scr-step"><button type="button" data-cl="tstep:${group}:${field}:-0.5">−</button><b>${cfg[group][field] == null ? "—" : cfg[group][field] + " °C"}</b><button type="button" data-cl="tstep:${group}:${field}:0.5">+</button></span></div>`;
+    const tempSet = (group, field, name) => `<div class="set-line"><span class="set-line-text"><span class="set-line-name">${name}</span><small>${cfg[group][field] == null ? "Не менять, пока не задано" : "Задано"}</small></span><span class="scr-step"><button type="button" data-cl="tstep:${group}:${field}:-0.5">−</button><b>${tempLabel(cfg[group][field])}</b><button type="button" data-cl="tstep:${group}:${field}:0.5">+</button></span></div>`;
     const air = group => `<div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Обдув</span><small>Можно несколько; ничего не выбрано — не менять${window.climateRulesAirReady && window.climateRulesAirReady() ? "" : ". Пока не применяется: номера уточняются"}</small></span><span class="scr-seg">${[["face", "Лицо"], ["feet", "Ноги"], ["windshield", "Стекло"]].map(([mode, label]) => `<button type="button" data-cl="air:${group}:${mode}" class="${cfg[group].air.includes(mode) ? "on" : ""}">${label}</button>`).join("")}</span></div>`;
     const seats = group => `<div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Сиденья</span></span><span class="scr-seg">${CLIMATE_SEATS.map((name, i) => `<button type="button" data-cl="seat:${group}:${i}" class="${cfg[group].seats[i] ? "on" : ""}">${name}</button>`).join("")}</span></div>`;
     const levels = group => `<div class="set-line"><span class="set-line-text"><span class="set-line-name">Уровень</span></span><span class="scr-seg">${[1, 2, 3].map(n => `<button type="button" data-cl="level:${group}:${n}" class="${cfg[group].level === n ? "on" : ""}">${n}</button>`).join("")}</span></div>`;
@@ -305,9 +307,10 @@
       if (action === "flag") window.climateRulesUpdate({ cold: { [parts[2]]: !cfg.cold[parts[2]] } });
       if (action === "tstep") {
         const field = parts[2];
-        const [min, max] = CLIMATE_LIMITS[group + ":" + field];
-        const base = cfg[group][field] == null ? 21 : cfg[group][field];
-        window.climateRulesUpdate({ [group]: { [field]: Math.min(max, Math.max(min, base + Number(parts[3]))) } });
+        let index = TEMP_SCALE.indexOf(cfg[group][field] == null ? 21 : cfg[group][field]);
+        if (index < 0) index = TEMP_SCALE.indexOf(21);
+        const next = Math.min(TEMP_SCALE.length - 1, Math.max(0, index + (Number(parts[3]) > 0 ? 1 : -1)));
+        window.climateRulesUpdate({ [group]: { [field]: TEMP_SCALE[next] } });
       }
       if (action === "air") {
         const list = cfg[group].air;
