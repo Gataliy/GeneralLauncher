@@ -66,6 +66,12 @@
     }
   }
 
+  // Фразы, которыми разговор ставят на паузу или заканчивают. Сама фраза ассистенту не уходит.
+  const STOP_RE = /^(пауза|поставь на паузу|пауза разговор|закончи(ть)? разговор|заверши(ть)? разговор|хватит)$/i;
+  function isStopPhrase(text) {
+    return STOP_RE.test(String(text).trim().replace(/[.!?,;:]+$/, "").trim().toLowerCase());
+  }
+
   function onEvent(event) {
     switch (event.type) {
       case "input_audio_buffer.speech_started":
@@ -74,6 +80,11 @@
       case "conversation.item.input_audio_transcription.completed": {
         const text = String(event.transcript || "").trim();
         if (!text) return;
+        if (isStopPhrase(text)) {
+          stop();
+          note("Разговор на паузе. Нажмите микрофон, чтобы продолжить.");
+          return;
+        }
         if (busy) { note("Подождите, отвечаю."); return; }
         handleUtterance(text);
         break;
