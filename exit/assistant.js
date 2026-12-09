@@ -510,10 +510,10 @@
       const gigaTalks = !!gigaKey() || yandexReady() || !!openaiKey();   // OpenAI, GigaChat или Yandex отвечают, если Groq не ответил
       if (!readStored(KEY_KEY, "") && !readBackup() && !gigaTalks) setSettingsNote("Ключ удалён: ассистент не будет отвечать, пока ключ не задан.");
       else if (readStored(BACKUP_KEY_KEY, "") && !readBackup()) setSettingsNote("Сохранено. Резервный провайдер не включён: адрес должен начинаться с https://.");
-      else if (readStored(SEARCH_KEY, "off") === "gemini" && !searchOn()) setSettingsNote("Поиск включён, но резервный провайдер — не Gemini: поиск не работает.");
-      else if (readStored(SEARCH_KEY, "off") === "groq" && !searchOn()) setSettingsNote("Поиск через Groq нужен ключ Groq.");
-      else if (readStored(SEARCH_KEY, "off") === "openai" && !searchOn()) setSettingsNote("Поиск через OpenAI нужен ключ OpenAI.");
-      else if (readStored(SEARCH_KEY, "off") === "yandex" && !searchOn()) setSettingsNote("Поиск через Yandex: укажите адрес и секрет функции.");
+      else if (readStored(SEARCH_KEY, searchDefault()) === "gemini" && !searchOn()) setSettingsNote("Поиск включён, но резервный провайдер — не Gemini: поиск не работает.");
+      else if (readStored(SEARCH_KEY, searchDefault()) === "groq" && !searchOn()) setSettingsNote("Поиск через Groq нужен ключ Groq.");
+      else if (readStored(SEARCH_KEY, searchDefault()) === "openai" && !searchOn()) setSettingsNote("Поиск через OpenAI нужен ключ OpenAI.");
+      else if (readStored(SEARCH_KEY, searchDefault()) === "yandex" && !searchOn()) setSettingsNote("Поиск через Yandex: укажите адрес и секрет функции.");
       else setSettingsNote("Сохранено");
   }
 
@@ -526,7 +526,7 @@
     foldState("openai", openaiKey() ? "Задан" : "Не задан");
     foldState("giga", gigaKey() ? "Задан" : "Не задан");
     foldState("yandex", yandexReady() ? "Задан" : "Не задан");
-    foldState("search", readStored(SEARCH_KEY, "off") === "off" ? "Выключен" : "Включён");
+    foldState("search", readStored(SEARCH_KEY, searchDefault()) === "off" ? "Выключен" : "Включён");
   }
 
   function fillSettings() {
@@ -541,7 +541,7 @@
     settingsRoot.querySelector(".assistant-giga-key").value = readStored(GIGA_KEY_KEY, "");
     settingsRoot.querySelector(".assistant-yandex-url").value = readStored(YANDEX_URL_KEY, "");
     settingsRoot.querySelector(".assistant-yandex-secret").value = readStored(YANDEX_SECRET_KEY, "");
-    settingsRoot.querySelector(".assistant-search-mode").value = readStored(SEARCH_KEY, "off");
+    settingsRoot.querySelector(".assistant-search-mode").value = readStored(SEARCH_KEY, searchDefault());
     settingsRoot.querySelector(".assistant-use-groq").checked = !providerOff("groq");
     settingsRoot.querySelector(".assistant-use-openai").checked = !providerOff("openai");
     settingsRoot.querySelector(".assistant-use-giga").checked = !providerOff("gigachat");
@@ -1220,6 +1220,19 @@
   // Для assistant-fun.js: тексты GigaChat, наличие ключа и новости из Google-хаба (null, если Google не подключён).
   window.assistantGigaPlain = askGigaPlain;
   window.assistantHasGiga = function () { return !!gigaKey(); };
+  // Текст для шуток, загадок, стихов и фактов: Groq и ChatGPT вместе, GigaChat запасной (порядок providerOrder).
+  window.assistantHasAny = function () { return providerOrder().length > 0; };
+  window.assistantPlain = function (messages) { return askAnyModel(providerOrder(), messages); };
+  // Факты с поиском: выбранный провайдер поиска (Groq, ChatGPT, Gemini или Yandex). Нет поиска — null.
+  window.assistantSearch = async function (query, system) {
+    const provider = searchProvider();
+    if (!provider) return null;
+    const messages = [{ role: "system", content: system }, { role: "user", content: query }];
+    const result = provider.kind === "yandex"
+      ? await callYandexFunction({ action: "search", query })
+      : await (provider.kind === "openai" ? callOpenAISearch : provider.kind === "groq" ? callGroqSearch : callGeminiSearch)(provider.model, provider.key, messages);
+    return result.sources.length ? result.text + "\n\nИсточники: " + result.sources.join(", ") : result.text;
+  };
   window.assistantNews = async function () {
     if (typeof window.googleHubForAssistant !== "function") return null;
     const google = await window.googleHubForAssistant();
@@ -1260,7 +1273,7 @@
   // Поиск выбран и настроен: «gemini» — Gemini с Google (резервный провайдер — адрес Gemini; ключ Gemini уходит только в Google),
   // «groq» — встроенный поиск Groq (нужен ключ Groq), «openai» — встроенный поиск OpenAI (нужен ключ OpenAI). Иначе null.
   function searchProvider() {
-    const mode = readStored(SEARCH_KEY, "off");
+    const mode = readStored(SEARCH_KEY, searchDefault());
     if (mode === "groq") {
       const key = readStored(KEY_KEY, "").trim();
       return key ? { kind: "groq", model: SEARCH_GROQ_MODEL, key } : null;
@@ -1274,6 +1287,8 @@
     return null;
   }
 
+  // Поиск по умолчанию включён через Groq, если есть ключ Groq: больше данных из интернета. Выключить можно в настройках.
+  function searchDefault() { return readStored(KEY_KEY, "").trim() ? "groq" : "off"; }
   function searchOn() { return !!searchProvider(); }
 
   // Названия источников из ответа Gemini (обычно сайт), без повторов, не больше трёх.

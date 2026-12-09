@@ -1,7 +1,7 @@
 // Развлечения и быстрые ответы ассистента: погода, новости, анекдоты, скороговорки, стихи, факты, загадки, викторина и «Быки и коровы».
 // Идёт перед Groq: window.assistantFun(text) возвращает готовый текст или null. Если реплика не про развлечения,
 // вернётся null, и её получит обычный ассистент. Реплики с глаголом команды (открой, закрой, включи, ответь и т. п.) сюда не попадают.
-// Тексты шуток, загадок, стихов и фактов пишет GigaChat (window.assistantGigaPlain, ключ из Настроек, вкладка «Ассистент»).
+// Тексты шуток, загадок, стихов и фактов пишет Groq, ChatGPT или GigaChat (window.assistantPlain, ключ из Настроек, вкладка «Ассистент»).
 // Погода: Open-Meteo, без ключа, как в weather.js. Новости: лента Google-хаба (window.assistantNews), отдельного ключа нет.
 // Викторина, «Быки и коровы» и ответ на загадку живут в памяти: после перезапуска лаунчера сбрасываются.
 (function () {
@@ -14,7 +14,7 @@
   const NET_TIMEOUT_MS = 8000;
   const FUN_RULES = "Отвечай по-русски, только текстом, без вступления, пояснений и markdown. " +
     "Без мата и без шуток про национальности, религию и другие группы людей.";
-  const NO_GIGA_TEXT = "Для шуток, загадок и стихов нужен ключ GigaChat: укажите его во вкладке «Ассистент» в Настройках.";
+  const NO_KEY_TEXT = "Для шуток, загадок, стихов и фактов нужен ключ Groq, ChatGPT или GigaChat: укажите его во вкладке «Ассистент» в Настройках.";
 
   // Глаголы команд: такие реплики всегда уходят обычному ассистенту (окна, люк, климат, приложения, письма, задачи).
   // Границы слов: \b в JavaScript не считает кириллицу буквами, поэтому конец слова проверяем вручную.
@@ -38,7 +38,7 @@
     [/стишок|стихотворен|(?<![а-яё])стихи?(?![а-яё])/i, "Ты читаешь стишки в автомобильном ассистенте. Сочини короткий смешной стишок из четырёх строк. " +
       FUN_RULES],
     [/интересн[а-яё]*\s+факт/i, "Ты рассказываешь интересные факты в автомобильном ассистенте. Расскажи один факт в двух-трёх предложениях. " +
-      "Если не уверен, что факт точный, выбери другой. " + FUN_RULES],
+      "Если не уверен, что факт точный, выбери другой. " + FUN_RULES, true],
   ];
   const RIDDLE_SYSTEM = "Ты загадываешь загадки в автомобильном ассистенте. Придумай одну короткую загадку, которую можно отгадать. " +
     "Ответь в два шага: первая строка — сама загадка, вторая строка — «ОТВЕТ:» и ответ из одного-двух слов. " + FUN_RULES;
@@ -80,7 +80,7 @@
   let newsList = null;       // заголовки, которые читаем по частям
   let newsPos = 0;
 
-  const hasGiga = () => typeof window.assistantHasGiga === "function" && !!window.assistantHasGiga();
+  const hasText = () => typeof window.assistantPlain === "function" && typeof window.assistantHasAny === "function" && !!window.assistantHasAny();
 
   // После ответа про погоду короткое «а завтра» или «завтра» — тоже про погоду, а не про календарь.
   let weatherFollowUp = false;
@@ -104,8 +104,8 @@
       if (QUIZ_RE.test(t)) return startQuiz();
       if (riddleAnswer !== null && ANSWER_ASK_RE.test(t)) return revealRiddle();
       if (RIDDLE_RE.test(t)) return riddle(t);
-      for (const [rx, system] of FUN_TASKS) {
-        if (rx.test(t)) return funText(t, system);
+      for (const [rx, system, search] of FUN_TASKS) {
+        if (rx.test(t)) return funText(t, system, search);
       }
       if (WEATHER_RE.test(t) || follow) {
         weatherFollowUp = true;
@@ -121,17 +121,22 @@
 
   // ---- тексты от GigaChat ----
 
-  async function funText(t, system) {
-    if (!hasGiga()) return NO_GIGA_TEXT;
-    return window.assistantGigaPlain([
+  async function funText(t, system, search) {
+    // Факты: сначала поиск в интернете, если он включён в настройках; иначе обычный ответ.
+    if (search && typeof window.assistantSearch === "function") {
+      const found = await window.assistantSearch(t.slice(0, QUESTION_MAX), system);
+      if (found) return found;
+    }
+    if (!hasText()) return NO_KEY_TEXT;
+    return window.assistantPlain([
       { role: "system", content: system },
       { role: "user", content: t.slice(0, QUESTION_MAX) }
     ], FUN_TEMPERATURE);
   }
 
   async function riddle(t) {
-    if (!hasGiga()) return NO_GIGA_TEXT;
-    const raw = await window.assistantGigaPlain([
+    if (!hasText()) return NO_KEY_TEXT;
+    const raw = await window.assistantPlain([
       { role: "system", content: RIDDLE_SYSTEM },
       { role: "user", content: t.slice(0, QUESTION_MAX) }
     ], FUN_TEMPERATURE);
@@ -210,8 +215,8 @@
   // Город ищем по-русски; если не нашли и есть GigaChat, переводим название на английский и ищем снова.
   async function findPlace(word) {
     const direct = await geocode(word);
-    if (direct || !hasGiga()) return direct;
-    const english = await window.assistantGigaPlain([
+    if (direct || !hasText()) return direct;
+    const english = await window.assistantPlain([
       { role: "system", content: CITY_PROMPT },
       { role: "user", content: word }
     ], 0.1);
