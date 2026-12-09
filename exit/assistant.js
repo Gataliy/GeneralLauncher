@@ -992,6 +992,8 @@
   // stream (необязательно): { onText(полный текст), restart() }. С ним ответ идёт потоком, таймаут считается между кусками.
   // plain: повтор без режима «думать дольше» (если модель не приняла reasoning_effort).
   async function callModel(url, model, key, messages, stream, openai, plain) {
+    // Модель уже отказала в роли system: дальше инструкции идут в сообщении пользователя.
+    if (systemRejected.has(model)) messages = withoutSystemRole(messages);
     const controller = new AbortController();
     // «Думать дольше» — для OpenAI и Groq; резервный адрес получает запрос прежним.
     const think = !plain && thinkLonger() && (!!openai || url === GROQ_URL) && !thinkRejected.has(model);
@@ -1019,6 +1021,13 @@
           thinkRejected.add(model);
           clearTimeout(timer);
           return await callModel(url, model, key, messages, stream, openai, true);
+        }
+        // Модель не принимает роль system: инструкции переносим в сообщение пользователя; повтор на каждый ответ не нужен.
+        if (response.status === 400 && messages.some(m => m.role === "system") && /system/i.test(detail) &&
+          /not (supported|allowed)|unsupported|invalid/i.test(detail)) {
+          systemRejected.add(model);
+          clearTimeout(timer);
+          return await callModel(url, model, key, withoutSystemRole(messages), stream, openai, plain);
         }
         const error = new Error("HTTP " + response.status);
         error.status = response.status;
@@ -1063,6 +1072,19 @@
   // «Думать дольше» включено по умолчанию; выключатель в настройках ассистента.
   function thinkLonger() { return readStored(THINK_KEY, "1") !== "0"; }
   const thinkRejected = new Set();   // модели, которые не приняли reasoning_effort (до перезапуска)
+  const systemRejected = new Set();  // модели, которые не приняли роль system (до перезапуска)
+  // Для моделей без роли system инструкции переносятся в начало последнего сообщения пользователя.
+  function withoutSystemRole(messages) {
+    const system = messages.filter(m => m.role === "system").map(m => String(m.content || "")).join("\n\n");
+    const rest = messages.filter(m => m.role !== "system");
+    if (!system) return rest;
+    let last = -1;
+    rest.forEach((m, i) => { if (m.role === "user") last = i; });
+    if (last < 0) return [{ role: "user", content: system }, ...rest];
+    return rest.map((m, i) => i === last
+      ? { ...m, content: "Инструкции для этого разговора:\n" + system + "\n\nЗапрос пользователя:\n" + String(m.content || "") }
+      : m);
+  }
   // «Греть машину заранее» — тоже по умолчанию включено, выключатель в настройках ассистента.
   function aheadOn() { return readStored(AHEAD_KEY, "1") !== "0"; }
 
