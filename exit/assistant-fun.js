@@ -82,8 +82,13 @@
 
   const hasGiga = () => typeof window.assistantHasGiga === "function" && !!window.assistantHasGiga();
 
+  // После ответа про погоду короткое «а завтра» или «завтра» — тоже про погоду, а не про календарь.
+  let weatherFollowUp = false;
+  const FOLLOW_DAY_RE = /^\s*(а|и)?\s*(послезавтра|завтра)\s*\??\s*$/i;
   async function answerFun(text) {
     const t = String(text || "").trim();
+    const follow = weatherFollowUp && FOLLOW_DAY_RE.test(t);
+    weatherFollowUp = false;
     if (!t || COMMAND_RE.test(t)) return null;
     try {
       if ((bc || quiz) && STOP_RE.test(t)) return endGame();
@@ -102,7 +107,10 @@
       for (const [rx, system] of FUN_TASKS) {
         if (rx.test(t)) return funText(t, system);
       }
-      if (WEATHER_RE.test(t)) return weather(t);
+      if (WEATHER_RE.test(t) || follow) {
+        weatherFollowUp = true;
+        return weather(t);
+      }
       if (NEWS_RE.test(t)) return news(t);
       return null;
     } catch (error) {
