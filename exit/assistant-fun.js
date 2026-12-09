@@ -161,13 +161,28 @@
         place = { lat: state.weatherLocation.lat, lon: state.weatherLocation.lon };
         label = "";
       }
+      // «Завтра» и «послезавтра» — из дневного прогноза; без этих слов — текущая погода, как раньше.
+      const day = /послезавтра/i.test(t) ? 2 : /завтра/i.test(t) ? 1 : 0;
       const data = await getJson(FORECAST_URL + "?" + new URLSearchParams({
         latitude: String(place.lat),
         longitude: String(place.lon),
         current: "temperature_2m,weather_code,wind_speed_10m",
+        daily: "weather_code,temperature_2m_max,temperature_2m_min",
+        forecast_days: "3",
         wind_speed_unit: "ms",
         timezone: "auto",
       }));
+      if (day) {
+        const daily = data && data.daily;
+        const max = daily && daily.temperature_2m_max ? daily.temperature_2m_max[day] : undefined;
+        const min = daily && daily.temperature_2m_min ? daily.temperature_2m_min[day] : undefined;
+        if (typeof max !== "number" || typeof min !== "number") throw new Error("no daily forecast");
+        const degrees = n => (Math.round(n) < 0 ? "минус " : "") + Math.abs(Math.round(n));
+        const condition = typeof onlineWeatherCondition === "function" ? onlineWeatherCondition(daily.weather_code[day]) : "";
+        const dayWord = day === 1 ? "Завтра" : "Послезавтра";
+        return dayWord + (label ? " в " + label : "") + ": от " + degrees(min) + " до " + degrees(max) + " градусов" +
+          (condition ? ", " + condition : "") + ".";
+      }
       const current = data && data.current;
       if (!current || typeof current.temperature_2m !== "number") throw new Error("no current weather");
       const temp = Math.round(current.temperature_2m);
