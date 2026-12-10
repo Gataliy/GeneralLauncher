@@ -25,7 +25,12 @@
   const NEWS_RE = /новост/i;
   const NEWS_MORE_RE = /ещ[её](?![а-яё]).*новост/i;
   const RIDDLE_RE = /загадк/i;
-  const ANSWER_ASK_RE = /^\s*((скажи|назови|а|так)\s+)?((какой|что\s+за|что)\s+)?ответ[\s?!.]*$/i;
+  const ANSWER_ASK_RE = /^\s*(?:(?:скажи|назови|а|так|ну)\s+)?(?:(?:какой|что\s+за|что)\s+)?ответ(?:\s+на\s+(?:эту\s+|ту\s+|последнюю\s+)?загадку)?[\s?!.]*$|^\s*(?:я\s+)?(?:не\s+знаю|сдаюсь)(?:\s+ответ)?[\s?!.]*$/i;
+  const HINT_RE = /^\s*(?:подскажи|подсказка|дай\s+подсказку|намекни|подсказку)[\s?!.]*$/i;
+  const YES_RE = /^\s*(?:да|давай|ещё|еще|ещё\s+одну|давай\s+ещё|давай\s+еще)[\s?!.]*$/i;
+  const MORE_RE = /^\s*(?:(?:давай|ну)\s+)?(?:ещ[её]|ещ[её]\s+(?:одн[уо]|один|раз|вариант)|другой|другую|другое|следующ(?:ий|ую|ее)|новый|новую|давай\s+(?:другой|другую|ещ[её]))[\s?!.]*$/i;
+  const EXPLAIN_RE = /^\s*(?:объясни|поясни|почему|а\s+почему|как\s+так)[\s?!.]*$/i;
+  const GUESS_RE = /^(?!.*\?)(?!\s*(?:какой|какая|какое|какие|что|сколько|когда|где|почему|зачем|как|куда|кто|чей|сейчас|скажи|расскажи|включи|выключи|открой|закрой|поставь)(?=\s|[?!.]|$))[^\s?!.]+(?:\s+[^\s?!.]+){0,2}[\s?!.]*$/i;
   const QUIZ_RE = /викторин/i;
   const QUIZ_SKIP_RE = /^\s*(ответ|не знаю|дальше|пропусти|пропустить|сдаюсь)(?![а-яё])/i;
   const BC_RE = /быки\s+(и\s+)?коров|быков\s+и\s+коров/i;
@@ -42,6 +47,8 @@
   ];
   const RIDDLE_SYSTEM = "Ты загадываешь загадки в автомобильном ассистенте. Придумай одну короткую загадку, которую можно отгадать. " +
     "Ответь в два шага: первая строка — сама загадка, вторая строка — «ОТВЕТ:» и ответ из одного-двух слов. " + FUN_RULES;
+  const HINT_SYSTEM = "Ты помогаешь отгадать загадку в автомобильном ассистенте. Дай одну короткую подсказку к загадке, но не называй ответ и не произноси его. " + FUN_RULES;
+  const EXPLAIN_SYSTEM = "Ты объясняешь факт в автомобильном ассистенте простыми словами, в двух-трёх предложениях. " + FUN_RULES;
   const CITY_PROMPT = "Ты переводишь название города. Ответь только английским названием этого города в именительном падеже, " +
     "одним словом, без пояснений и знаков препинания.";
 
@@ -75,6 +82,9 @@
 
   // Состояние игр и новостей: только в памяти этой сессии лаунчера.
   let riddleAnswer = null;   // ответ на загадку, который ещё не назвали
+  let riddleQuestion = null; // сама загадка, пока ответ не назван
+  let riddleOffer = false;   // после ответа можно сказать «да» — новая загадка
+  let lastFun = null;        // последний анекдот, стишок, скороговорка или факт: для «ещё» и «объясни»
   let bc = null;             // «Быки и коровы»: { secret, tries }
   let quiz = null;           // викторина: { idx, score, asked }
   let newsList = null;       // заголовки, которые читаем по частям
@@ -89,6 +99,10 @@
     const t = String(text || "").trim();
     const follow = weatherFollowUp && FOLLOW_DAY_RE.test(t);
     weatherFollowUp = false;
+    const offered = riddleOffer;
+    riddleOffer = false;
+    const prevFun = lastFun;
+    lastFun = null;
     if (!t || COMMAND_RE.test(t)) return null;
     try {
       if ((bc || quiz) && STOP_RE.test(t)) return endGame();
@@ -103,15 +117,20 @@
       if (BC_RE.test(t)) return startBc();
       if (QUIZ_RE.test(t)) return startQuiz();
       if (riddleAnswer !== null && ANSWER_ASK_RE.test(t)) return revealRiddle();
+      if (riddleAnswer !== null && HINT_RE.test(t)) return riddleHint();
+      if (offered && YES_RE.test(t)) return riddle("Загадку");
+      if (prevFun && MORE_RE.test(t)) return funMore(prevFun);
+      if (prevFun && prevFun.search && EXPLAIN_RE.test(t)) return funExplain(prevFun);
       if (RIDDLE_RE.test(t)) return riddle(t);
       for (const [rx, system, search] of FUN_TASKS) {
-        if (rx.test(t)) return funText(t, system, search);
+        if (rx.test(t)) return funTask(t, system, search);
       }
       if (WEATHER_RE.test(t) || follow) {
         weatherFollowUp = true;
         return weather(t);
       }
       if (NEWS_RE.test(t)) return news(t);
+      if (riddleAnswer !== null && GUESS_RE.test(t)) return riddleGuess(t);
       return null;
     } catch (error) {
       console.error("[Generic Launcher] assistant fun", error);
@@ -141,20 +160,74 @@
       { role: "user", content: t.slice(0, QUESTION_MAX) }
     ], FUN_TEMPERATURE);
     const m = raw.match(/ответ\s*:/i);
+    const previous = riddleAnswer !== null && /ещ[её]|следующ|друг|нов/i.test(t) ? "Прошлый ответ: " + riddleAnswer + ".\n" : "";
+    riddleOffer = false;
     if (!m) {
       riddleAnswer = null;
-      return raw.trim();
+      riddleQuestion = null;
+      return previous + raw.trim();
     }
     const question = raw.slice(0, m.index).trim() || raw.trim();
     const answer = raw.slice(m.index + m[0].length).trim().split("\n")[0].replace(/\.+$/, "").trim().slice(0, 20).trim();
     riddleAnswer = answer || null;
-    return question;
+    riddleQuestion = question;
+    return previous + question;
   }
 
   function revealRiddle() {
     const answer = riddleAnswer;
     riddleAnswer = null;
-    return "Ответ: " + answer + ".";
+    riddleQuestion = null;
+    riddleOffer = true;
+    return "Ответ: " + answer + ". Ещё загадку?";
+  }
+
+  // Догадка: верно — подтверждаем и предлагаем ещё одну; неверно — остаёмся на той же загадке.
+  function normWords(text) { return String(text).toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean); }
+  function sameWord(a, b) { const n = Math.min(a.length, b.length); return n >= 4 ? a.slice(0, 4) === b.slice(0, 4) : a === b; }
+  function riddleGuess(t) {
+    const hit = normWords(riddleAnswer).some(aw => normWords(t).some(gw => sameWord(aw, gw)));
+    if (!hit) return "Не угадали. Скажите «подскажи», «ответ» или «ещё загадку».";
+    const answer = riddleAnswer;
+    riddleAnswer = null;
+    riddleQuestion = null;
+    riddleOffer = true;
+    return "Верно! Ответ: " + answer + ". Ещё загадку?";
+  }
+  async function riddleHint() {
+    if (!hasText()) return NO_KEY_TEXT;
+    const raw = await window.assistantPlain([
+      { role: "system", content: HINT_SYSTEM },
+      { role: "user", content: String(riddleQuestion || "").slice(0, QUESTION_MAX) }
+    ], FUN_TEMPERATURE);
+    return raw.trim() || "Подсказки нет. Скажите «ответ», и назову.";
+  }
+
+  // Шутка, стишок, скороговорка или факт: запоминаем, чтобы «ещё» и «объясни» знали, о чём речь.
+  async function funTask(t, system, search) {
+    const reply = await funText(t, system, search);
+    if (reply && reply !== NO_KEY_TEXT) lastFun = { system, search, text: reply };
+    return reply;
+  }
+  // «Ещё» — другой такой же текст, не повторяя прошлый.
+  async function funMore(prev) {
+    const note = String(prev.text || "").slice(0, 200);
+    const query = prev.search
+      ? "Расскажи другой интересный факт, не повторяй: «" + note + "»"
+      : "Придумай другой, не повторяй прошлый: «" + note + "»";
+    const reply = await funText(query, prev.system, prev.search);
+    if (reply && reply !== NO_KEY_TEXT) lastFun = { system: prev.system, search: prev.search, text: reply };
+    return reply;
+  }
+  // «Объясни» — простыми словами про последний факт.
+  async function funExplain(prev) {
+    if (!hasText()) return NO_KEY_TEXT;
+    const reply = await window.assistantPlain([
+      { role: "system", content: EXPLAIN_SYSTEM },
+      { role: "user", content: "Объясни простыми словами: «" + String(prev.text).slice(0, QUESTION_MAX) + "»" }
+    ], FUN_TEMPERATURE);
+    lastFun = { system: prev.system, search: prev.search, text: prev.text };
+    return reply.trim() || "Объяснения нет.";
   }
 
   // ---- погода: Open-Meteo, без ключа ----
