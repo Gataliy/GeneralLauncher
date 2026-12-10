@@ -1407,6 +1407,10 @@ body:not(.player-expanded) #weather-widget .weather-icon { margin-top: 30px !imp
 /* Dark theme: clock, weather and player cards have the same near-black background as the car-state and navigation cards. */
 :root:not([data-theme="light"]) .hero-bottom .hero-clock, :root:not([data-theme="light"]) .hero-bottom #weather-widget, :root:not([data-theme="light"]) .hero-bottom .player-widget { background: rgba(2, 6, 12, .94) !important; backdrop-filter: none !important; }
 
+/* Часы: тот же сплошной фон, что у погоды и плеера, даже вне нижнего ряда. Иначе они становятся прозрачными и показывают обои. */
+:root:not([data-theme="light"]) body:not(.player-expanded) .hero-clock { background: rgba(2, 6, 12, .94) !important; backdrop-filter: none !important; }
+:root[data-theme="light"] body:not(.player-expanded) .hero-clock { background: rgba(255, 255, 255, .8) !important; }
+
 /* The clock digits use the same heading font as "Состояние автомобиля" and "Навигация". */
 .hero-bottom .hero-clock .clock { font-family: "Exit Title", "Exit Sans", sans-serif !important; font-weight: 600 !important; letter-spacing: .02em !important; }
 
