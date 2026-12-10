@@ -397,7 +397,7 @@
       FIELD_ROW("Адрес функции", "https://…, только https", TEXT_FIELD("assistant-yandex-url")) +
       FIELD_ROW("Секрет функции", "Уходит только на адрес функции", SECRET_FIELD("assistant-yandex-secret"))) +
     FOLD_BLOCK("Поиск и память", "search",
-      FIELD_ROW("Поиск в интернете", "Для вопросов о новостях, ценах и фактах", '<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option><option value="groq">Groq (встроенный поиск, ключ Groq)</option><option value="openai">OpenAI (встроенный поиск, ключ OpenAI)</option><option value="yandex">Yandex Search API (через функцию)</option></select>') +
+      FIELD_ROW("Поиск в интернете", "Для вопросов о новостях, ценах и фактах", '<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option><option value="groq">Groq (встроенный поиск, ключ Groq)</option><option value="openai">OpenAI (встроенный поиск, ключ OpenAI)</option><option value="both">Groq и ChatGPT вместе (объединить ответы)</option><option value="yandex">Yandex Search API (через функцию)</option></select>') +
       FIELD_ROW("Что ассистент помнит", "По одной записи в строке", '<textarea class="assistant-memory" rows="4"></textarea>')) +
     '<div class="set-row set-actions"><button type="button" class="primary assistant-save">Сохранить</button></div><p class="set-note assistant-settings-note"></p></div>'
   );
@@ -504,7 +504,7 @@
       writeStored(YANDEX_URL_KEY, settingsRoot.querySelector(".assistant-yandex-url").value.trim());
       writeStored(YANDEX_SECRET_KEY, settingsRoot.querySelector(".assistant-yandex-secret").value.trim());
       const searchMode = settingsRoot.querySelector(".assistant-search-mode").value;
-      writeStored(SEARCH_KEY, searchMode === "gemini" || searchMode === "groq" || searchMode === "openai" || searchMode === "yandex" ? searchMode : "off");
+      writeStored(SEARCH_KEY, searchMode === "gemini" || searchMode === "groq" || searchMode === "openai" || searchMode === "yandex" || searchMode === "both" ? searchMode : "off");
       setMemory(settingsRoot.querySelector(".assistant-memory").value.split("\n"));
       updateFoldStates();
       const gigaTalks = !!gigaKey() || yandexReady() || !!openaiKey();   // OpenAI, GigaChat или Yandex отвечают, если Groq не ответил
@@ -1009,7 +1009,8 @@
   // (если сервер ответил), а если ответа нет дольше REQUEST_TIMEOUT_MS — с полем timeout.
   // stream (необязательно): { onText(полный текст), restart() }. С ним ответ идёт потоком, таймаут считается между кусками.
   // plain: повтор без режима «думать дольше» (если модель не приняла reasoning_effort).
-  async function callModel(url, model, key, messages, stream, openai, plain, retries = 0) {
+  // textOnly: обычный текст (шутки, факты, объединение поиска), без JSON-формата ответа.
+  async function callModel(url, model, key, messages, stream, openai, plain, retries = 0, textOnly = false) {
     // Модель уже отказала в роли system: дальше инструкции идут в сообщении пользователя.
     if (systemRejected.has(model)) messages = withoutSystemRole(messages);
     const controller = new AbortController();
@@ -1026,8 +1027,9 @@
       const streaming = !!stream && typeof ReadableStream === "function";
       // У OpenAI новые модели принимают max_completion_tokens и не всегда temperature; у остальных запрос прежний.
       const body = openai
-        ? { model, messages, max_completion_tokens: 4096, response_format: { type: "json_object" } }
-        : { model, messages, temperature: 0.3, max_tokens: 4096, response_format: { type: "json_object" } };
+        ? { model, messages, max_completion_tokens: 4096 }
+        : { model, messages, temperature: 0.3, max_tokens: 4096 };
+      if (!textOnly) body.response_format = { type: "json_object" };
       if (streaming) body.stream = true;
       if (think) body.reasoning_effort = "medium";
       const response = await fetch(url, {
@@ -1043,20 +1045,20 @@
           // Эта модель параметр не принимает: дальше шлём без него, повтор на каждый ответ не нужен.
           thinkRejected.add(model);
           clearTimeout(timer);
-          return await callModel(url, model, key, messages, stream, openai, true);
+          return await callModel(url, model, key, messages, stream, openai, true, 0, textOnly);
         }
         // Модель не принимает роль system: инструкции переносим в сообщение пользователя; повтор на каждый ответ не нужен.
         if (response.status === 400 && messages.some(m => m.role === "system") && /system/i.test(detail) &&
           /not (supported|allowed)|unsupported|invalid/i.test(detail)) {
           systemRejected.add(model);
           clearTimeout(timer);
-          return await callModel(url, model, key, withoutSystemRole(messages), stream, openai, plain);
+          return await callModel(url, model, key, withoutSystemRole(messages), stream, openai, plain, 0, textOnly);
         }
         // Лимит или перегрузка сервера: короткая пауза и повтор, не больше двух раз; дольше ждать нельзя.
         if ((response.status === 429 || response.status >= 500) && retries < CALL_RETRY_WAIT_MS.length) {
           clearTimeout(timer);
           await new Promise(resolve => setTimeout(resolve, CALL_RETRY_WAIT_MS[retries]));
-          return await callModel(url, model, key, messages, stream, openai, plain, retries + 1);
+          return await callModel(url, model, key, messages, stream, openai, plain, retries + 1, textOnly);
         }
         const error = new Error("HTTP " + response.status);
         error.status = response.status;
@@ -1222,15 +1224,11 @@
   window.assistantHasGiga = function () { return !!gigaKey(); };
   // Текст для шуток, загадок, стихов и фактов: Groq и ChatGPT вместе, GigaChat запасной (порядок providerOrder).
   window.assistantHasAny = function () { return providerOrder().length > 0; };
-  window.assistantPlain = function (messages) { return askAnyModel(providerOrder(), messages); };
+  window.assistantPlain = function (messages) { return askAnyModel(providerOrder(), messages, undefined, true); };
   // Факты с поиском: выбранный провайдер поиска (Groq, ChatGPT, Gemini или Yandex). Нет поиска — null.
   window.assistantSearch = async function (query, system) {
-    const provider = searchProvider();
-    if (!provider) return null;
-    const messages = [{ role: "system", content: system }, { role: "user", content: query }];
-    const result = provider.kind === "yandex"
-      ? await callYandexFunction({ action: "search", query })
-      : await (provider.kind === "openai" ? callOpenAISearch : provider.kind === "groq" ? callGroqSearch : callGeminiSearch)(provider.model, provider.key, messages);
+    const result = await searchAll(query, system);
+    if (!result) return null;
     return result.sources.length ? result.text + "\n\nИсточники: " + result.sources.join(", ") : result.text;
   };
   window.assistantNews = async function () {
@@ -1246,13 +1244,13 @@
   }
 
   // Ошибка показывается от основной модели: ошибка запасной раньше подменяла её (например, 404 у снятой модели).
-  async function askModel(key, messages, stream) {
+  async function askModel(key, messages, stream, textOnly = false) {
     const models = [...new Set([readStored(MODEL_KEY, DEFAULT_MODEL).trim(), readFallback()].filter(Boolean))];
     let firstError = null;
     for (const model of models) {
       if (stream) stream.restart();
       try {
-        return await callModel(GROQ_URL, model, key, messages, stream);
+        return await callModel(GROQ_URL, model, key, messages, stream, undefined, undefined, 0, textOnly);
       } catch (error) {
         if (!firstError) firstError = error;
         if (error && error.status === 401) break;
@@ -1289,7 +1287,54 @@
 
   // Поиск по умолчанию включён через Groq, если есть ключ Groq: больше данных из интернета. Выключить можно в настройках.
   function searchDefault() { return readStored(KEY_KEY, "").trim() ? "groq" : "off"; }
-  function searchOn() { return !!searchProvider(); }
+  // Провайдеры поиска для режима: «Groq и ChatGPT вместе» — оба (если есть ключи), иначе один выбранный.
+  function searchProviders() {
+    const mode = readStored(SEARCH_KEY, searchDefault());
+    if (mode === "both") {
+      const list = [];
+      const groq = readStored(KEY_KEY, "").trim();
+      if (groq) list.push({ kind: "groq", model: SEARCH_GROQ_MODEL, key: groq });
+      if (openaiKey()) list.push({ kind: "openai", model: openaiModel(), key: openaiKey() });
+      return list;
+    }
+    const one = searchProvider();
+    return one ? [one] : [];
+  }
+  // Поиск одним провайдером: текст и источники. Ошибки помечаем так же, как раньше.
+  async function searchOne(provider, query, system) {
+    try {
+      if (provider.kind === "yandex") return await callYandexFunction({ action: "search", query });
+      const call = provider.kind === "openai" ? callOpenAISearch : provider.kind === "groq" ? callGroqSearch : callGeminiSearch;
+      return await call(provider.model, provider.key, [{ role: "system", content: system }, { role: "user", content: query }]);
+    } catch (error) {
+      if (provider.kind === "yandex") error.yandex = true;
+      if (provider.kind === "openai") error.openai = true;
+      throw error;
+    }
+  }
+  // Поиск по выбранному режиму. Если провайдеров два и оба ответили, ответы объединяет модель (обычный текст).
+  // Писатель объединённого ответа поиска: сначала GigaChat, затем Yandex (если подключены), потом обычный порядок.
+  // Они только собирают текст из ответов Groq и ChatGPT, сами не ищут и источников не добавляют.
+  function mergeWriterOrder() {
+    const first = ["gigachat", "yandex"].filter(hasProvider);
+    return [...first, ...providerOrder().filter(name => !first.includes(name))];
+  }
+  async function searchAll(query, system) {
+    const providers = searchProviders();
+    if (!providers.length) return null;
+    if (providers.length === 1) return searchOne(providers[0], query, system);
+    const settled = await Promise.allSettled(providers.map(p => searchOne(p, query, system)));
+    const good = settled.filter(r => r.status === "fulfilled" && r.value && r.value.text).map(r => r.value);
+    if (!good.length) throw settled.find(r => r.status === "rejected").reason;
+    if (good.length === 1) return good[0];
+    const [a, b] = good;
+    const merged = await askAnyModel(mergeWriterOrder(), [
+      { role: "system", content: "Ты объединяешь два ответа поиска в один. Отвечай по-русски, коротко и по делу, без markdown. Используй только то, что есть в ответах, ничего не выдумывай, не повторяй одно и то же." },
+      { role: "user", content: "Вопрос: " + query + "\n\nОтвет 1:\n" + a.text + "\n\nОтвет 2:\n" + b.text }
+    ], undefined, true);
+    return { text: merged, sources: [...new Set([...(a.sources || []), ...(b.sources || [])])] };
+  }
+  function searchOn() { return searchProviders().length > 0; }
 
   // Названия источников из ответа Gemini (обычно сайт), без повторов, не больше трёх.
   function sourcesOf(meta) {
@@ -1492,7 +1537,7 @@
   // Если Groq не ответил вовсе, ChatGPT подключается сразу. Побеждает первый полный ответ, второй отменяем.
   // Текст в реплику выводит только один провайдер (owner), поэтому части двух ответов не смешиваются.
   // Возвращает { text } или { errors }: тогда askAnyModel пробует остальных провайдеров.
-  function askRace(messages, stream) {
+  function askRace(messages, stream, textOnly = false) {
     return new Promise(resolve => {
       const errors = {};
       const aborts = { groq: new AbortController(), openai: new AbortController() };
@@ -1537,23 +1582,23 @@
       function startOpenAI() {
         if (openStarted || done) return;
         openStarted = true;
-        callModel(OPENAI_URL, openaiModel(), openaiKey(), messages, viewer("openai"), true)
+        callModel(OPENAI_URL, openaiModel(), openaiKey(), messages, viewer("openai"), true, undefined, 0, textOnly)
           .then(text => won("openai", text), error => failed("openai", error));
       }
-      askModel(readStored(KEY_KEY, "").trim(), messages, viewer("groq"))
+      askModel(readStored(KEY_KEY, "").trim(), messages, viewer("groq"), textOnly)
         .then(text => won("groq", text), error => failed("groq", error));
     });
   }
 
   // Пробует провайдеров по порядку из order: первый ответ побеждает. Если никто не ответил, ошибка называет каждого.
   // Одна попытка: ошибка помечается полем backup (true, если это резервный провайдер). Несколько: поле both и список parts (каждый провайдер со своей ошибкой).
-  async function askAnyModel(order, messages, stream) {
+  async function askAnyModel(order, messages, stream, textOnly = false) {
     const errors = {};
     lastSources = [];
     let start = 0;
     // Groq и ChatGPT идут вместе, если оба подключены и стоят первыми; остальных пробуем по очереди, как раньше.
     if (order[0] === "groq" && order[1] === "openai") {
-      const race = await askRace(messages, stream);
+      const race = await askRace(messages, stream, textOnly);
       if (race.text) return race.text;
       Object.assign(errors, race.errors);
       start = 2;
@@ -1563,13 +1608,13 @@
       if (i > 0) setNote("Пробую запасной провайдер…");
       if (stream) stream.restart();
       try {
-        if (name === "groq") return await askModel(readStored(KEY_KEY, "").trim(), messages, stream);
-        if (name === "gigachat") return await askGigaChat(messages);
-        if (name === "openai") return await callModel(OPENAI_URL, openaiModel(), openaiKey(), messages, stream, true);
+        if (name === "groq") return await askModel(readStored(KEY_KEY, "").trim(), messages, stream, textOnly);
+        if (name === "gigachat") return textOnly ? await askGigaPlain(messages, 0.3) : await askGigaChat(messages);
+        if (name === "openai") return await callModel(OPENAI_URL, openaiModel(), openaiKey(), messages, stream, true, undefined, 0, textOnly);
         if (name === "yandex") return (await callYandexFunction({ action: "chat", messages })).text;
         const backup = readBackup();
         if (!backup) throw new Error("Резервный провайдер не задан");
-        return await callModel(backup.url, backup.model, backup.key, messages, stream);
+        return await callModel(backup.url, backup.model, backup.key, messages, stream, undefined, undefined, 0, textOnly);
       } catch (error) {
         errors[name] = error;
       }
@@ -1974,20 +2019,12 @@
       return;
     }
     if (action.kind === "search") {
-      const provider = searchProvider();
-      if (!provider) { addBubble("system", "Поиск в интернете выключен: включите его во вкладке «Ассистент» в Настройках."); return; }
+      if (!searchOn()) { addBubble("system", "Поиск в интернете выключен: включите его во вкладке «Ассистент» в Настройках."); return; }
       setNote("Ищу в интернете…");
       try {
-        const result = provider.kind === "yandex"
-          ? await callYandexFunction({ action: "search", query: action.query })
-          : await (provider.kind === "openai" ? callOpenAISearch : provider.kind === "groq" ? callGroqSearch : callGeminiSearch)(provider.model, provider.key, [
-          { role: "system", content: "Отвечай по-русски, коротко и по делу, без markdown. Опирайся на результаты поиска и ничего не выдумывай." },
-          { role: "user", content: action.query }
-        ]);
+        const result = await searchAll(action.query, "Отвечай по-русски, коротко и по делу, без markdown. Опирайся на результаты поиска и ничего не выдумывай.");
         addBubble("assistant", result.sources.length ? result.text + "\n\nИсточники: " + result.sources.join(", ") : result.text);
       } catch (error) {
-        if (provider.kind === "yandex") error.yandex = true;
-        if (provider.kind === "openai") error.openai = true;
         console.error("[Generic Launcher] assistant search", error);
         addBubble("system", failureText(error));
       }
