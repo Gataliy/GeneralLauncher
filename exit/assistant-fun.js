@@ -122,6 +122,12 @@
     if (CURRENCY_RE.test(t)) return currencyText(t);
     const tr = translateRequest(t);
     if (tr) return translateText(tr.text, tr.lang);
+    try {
+      const media = typeof window.assistantMedia === "function" ? window.assistantMedia(t) : null;
+      if (media) return media;
+      const app = typeof window.assistantOpenApp === "function" ? window.assistantOpenApp(t) : null;
+      if (app) return app;
+    } catch (e) { /* разберёт обычный путь */ }
     if (COMMAND_RE.test(t)) return null;
     try {
       if ((bc || quiz) && STOP_RE.test(t)) return endGame();

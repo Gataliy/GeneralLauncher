@@ -2456,6 +2456,47 @@
     av.addEventListener("animationend", () => av.classList.remove(kind), { once: true });
   }
 
+  // ---- приложения и музыка из чата без модели: «открой X», «пауза», «следующий трек» ----
+  const APP_FILLER = new Set(["приложение", "программу", "программа", "пожалуйста", "мне", "в", "на"]);
+  // Название из чата ищется по словам: точное совпадение, либо каждое слово запроса есть в названии (окончания не мешают: «музыку» = «музыка»).
+  function findAppsByName(raw) {
+    const words = appKey(raw).split(" ").filter(w => w && !APP_FILLER.has(w));
+    if (!words.length) return [];
+    const apps = allApps();
+    const whole = appKey(raw);
+    const exact = apps.find(app => appKey(app.label) === whole || app.packageName.toLowerCase() === String(raw).trim().toLowerCase());
+    if (exact) return [exact];
+    const same = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && a.slice(0, 5) === b.slice(0, 5));
+    return apps.filter(app => {
+      const labelWords = appKey(app.label).split(" ");
+      return words.every(w => labelWords.some(x => same(x, w)));
+    });
+  }
+  window.assistantOpenApp = function (text) {
+    const mt = String(text || "").trim().match(/^(открой|открыть|запусти|запустить)\s+(.+?)[\s?!.]*$/i);
+    if (!mt) return null;
+    if (/окн|люк|шторк|багажник|замок|дверь|климат|обогрев|сиден|руль|фар/i.test(mt[2])) return null;
+    const found = findAppsByName(mt[2]);
+    if (!found.length) return null;
+    if (found.length > 1) return "Нашла несколько приложений: " + found.slice(0, 4).map(a => a.label).join(", ") + ". Назовите точнее.";
+    if (!bridge.available()) return "Открыть приложение можно только на магнитоле.";
+    launchApp(found[0].packageName, null);
+    return "Открываю «" + found[0].label + "».";
+  };
+  // Музыка: только точные короткие фразы, команды те же, что у кнопок плеера (runCommand). Предыдущего трека в коде нет — его не добавляем.
+  const MEDIA_COMMANDS = [
+    { re: /^(пауза|поставь на паузу|останови музыку|останови трек)$/i, cmd: "MEDIA_PAUSE", label: "Пауза" },
+    { re: /^(играй|играть|продолжи|продолжи музыку|включи музыку|включи трек)$/i, cmd: "MEDIA_PLAY", label: "Играю" },
+    { re: /^(следующий трек|следующая песня|следующий)$/i, cmd: "MEDIA_NEXT", label: "Следующий трек" }
+  ];
+  window.assistantMedia = function (text) {
+    const t = String(text || "").trim().replace(/[?!.]+$/, "");
+    const item = MEDIA_COMMANDS.find(x => x.re.test(t));
+    if (!item) return null;
+    if (!bridge.available()) return "Управлять музыкой можно только на магнитоле.";
+    runCommand(item.cmd, item.label, null);
+    return item.label + ".";
+  };
   window.assistantNotifyNow = (source, text) => notify(source, text, "");
   function notify(source, text, detail, sign, icon) {
     reactAvatar(source);
