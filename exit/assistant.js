@@ -2456,6 +2456,7 @@
     av.addEventListener("animationend", () => av.classList.remove(kind), { once: true });
   }
 
+  window.assistantNotifyNow = (source, text) => notify(source, text, "");
   function notify(source, text, detail, sign, icon) {
     reactAvatar(source);
     ensureSheet();

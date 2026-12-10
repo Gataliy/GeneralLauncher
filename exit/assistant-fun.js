@@ -29,6 +29,10 @@
   const HINT_RE = /^\s*(?:подскажи|подсказка|дай\s+подсказку|намекни|подсказку)[\s?!.]*$/i;
   const YES_RE = /^\s*(?:да|давай|ещё|еще|ещё\s+одну|давай\s+ещё|давай\s+еще)[\s?!.]*$/i;
   const MORE_RE = /^\s*(?:(?:давай|ну)\s+)?(?:ещ[её]|ещ[её]\s+(?:одн[уо]|один|раз|вариант)|другой|другую|другое|следующ(?:ий|ую|ее)|новый|новую|давай\s+(?:другой|другую|ещ[её]))[\s?!.]*$/i;
+  const TIMER_RE = /(?<![а-яё])(таймер[а-яё]*|засеки|засеч[а-яё]*)(?![а-яё])/i;
+  const TIMER_CANCEL_RE = /(отмени|отменить|сбрось|сбросить|выключи|выключить|убери|убрать|останови|остановить)(?![а-яё]).*таймер|таймер.*(отмени|сбрось|выключи|убери|останови)/i;
+  const TIMER_LEFT_RE = /(сколько|осталось|остался|остаток).*таймер|таймер.*(сколько|осталось)/i;
+  const TIMER_MAX_SEC = 12 * 3600;
   const EXPLAIN_RE = /^\s*(?:объясни|поясни|почему|а\s+почему|как\s+так)[\s?!.]*$/i;
   const GUESS_RE = /^(?!.*\?)(?!\s*(?:какой|какая|какое|какие|что|сколько|когда|где|почему|зачем|как|куда|кто|чей|сейчас|скажи|расскажи|включи|выключи|открой|закрой|поставь)(?=\s|[?!.]|$))[^\s?!.]+(?:\s+[^\s?!.]+){0,2}[\s?!.]*$/i;
   const QUIZ_RE = /викторин/i;
@@ -84,6 +88,8 @@
   let riddleAnswer = null;   // ответ на загадку, который ещё не назвали
   let riddleQuestion = null; // сама загадка, пока ответ не назван
   let riddleOffer = false;   // после ответа можно сказать «да» — новая загадка
+  let timers = [];           // активные таймеры: { id, endAt, handle }
+  let timerSeq = 0;
   let lastFun = null;        // последний анекдот, стишок, скороговорка или факт: для «ещё» и «объясни»
   let bc = null;             // «Быки и коровы»: { secret, tries }
   let quiz = null;           // викторина: { idx, score, asked }
@@ -103,7 +109,9 @@
     riddleOffer = false;
     const prevFun = lastFun;
     lastFun = null;
-    if (!t || COMMAND_RE.test(t)) return null;
+    if (!t) return null;
+    if (TIMER_RE.test(t)) return timerReply(t);
+    if (COMMAND_RE.test(t)) return null;
     try {
       if ((bc || quiz) && STOP_RE.test(t)) return endGame();
       if (bc) {
@@ -228,6 +236,69 @@
     ], FUN_TEMPERATURE);
     lastFun = { system: prev.system, search: prev.search, text: prev.text };
     return reply.trim() || "Объяснения нет.";
+  }
+
+  // ---- таймер: хранится в памяти, при перезапуске лаунчера сбрасывается; по окончании — уведомление ----
+  // acc — винительный падеж («на 1 минуту»), иначе именительный («осталось 1 минута»).
+  function fmtDuration(sec, acc) {
+    if (sec >= 3600 && sec % 3600 === 0) { const h = sec / 3600; return h + " " + plural(h, ["час", "часа", "часов"]); }
+    if (sec >= 60 && sec % 60 === 0) { const mins = sec / 60; return mins + " " + plural(mins, [acc ? "минуту" : "минута", "минуты", "минут"]); }
+    return sec + " " + plural(sec, [acc ? "секунду" : "секунда", "секунды", "секунд"]);
+  }
+  // Числа словами («пять минут», «двадцать пять секунд») → цифрами.
+  function wordsToDigits(s) {
+    const tens = { "двадцать": 20, "тридцать": 30, "сорок": 40, "пятьдесят": 50 };
+    const single = {
+      "один": 1, "одну": 1, "одна": 1, "два": 2, "две": 2, "три": 3, "четыре": 4, "пять": 5, "шесть": 6,
+      "семь": 7, "восемь": 8, "девять": 9, "десять": 10, "одиннадцать": 11, "двенадцать": 12, "пятнадцать": 15,
+      "двадцать": 20, "тридцать": 30, "сорок": 40, "пятьдесят": 50, "шестьдесят": 60
+    };
+    const units = { "один": 1, "одну": 1, "одна": 1, "два": 2, "две": 2, "три": 3, "четыре": 4, "пять": 5, "шесть": 6, "семь": 7, "восемь": 8, "девять": 9 };
+    return s
+      .replace(/(?<![а-я])(двадцать|тридцать|сорок|пятьдесят)\s+(один|одну|одна|два|две|три|четыре|пять|шесть|семь|восемь|девять)(?![а-я])/g,
+        (x, a, b) => String(tens[a] + units[b]))
+      .replace(/(?<![а-я])(один|одну|одна|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать|пятнадцать|двадцать|тридцать|сорок|пятьдесят|шестьдесят)(?![а-я])/g,
+        (x, w) => String(single[w]));
+  }
+  // Сколько секунд в просьбе: «5 минут», «полчаса», «минуту», «30 секунд», «час». Не нашли — null.
+  function timerSeconds(t) {
+    const s = wordsToDigits(String(t).toLowerCase().replace(/ё/g, "е"));
+    if (/(?<![а-я])полчаса(?![а-я])/.test(s)) return 1800;
+    const found = s.match(/(\d+(?:[.,]\d+)?)\s*(секунд[а-я]*|сек|минут[а-я]*|мин|час[а-я]*)(?![а-я])/);
+    if (found) {
+      const n = Number(found[1].replace(",", "."));
+      if (!(n > 0)) return null;
+      if (found[2].startsWith("сек")) return Math.round(n);
+      if (found[2].startsWith("мин")) return Math.round(n * 60);
+      return Math.round(n * 3600);
+    }
+    if (/(?<![а-я])минут[ау](?![а-я])/.test(s)) return 60;
+    if (/(?<![а-я])час(?![а-я])/.test(s)) return 3600;
+    return null;
+  }
+  function timerReply(t) {
+    if (TIMER_CANCEL_RE.test(t)) {
+      if (!timers.length) return "Таймера нет.";
+      timers.forEach(x => clearTimeout(x.handle));
+      timers = [];
+      return "Таймер отменён.";
+    }
+    if (TIMER_LEFT_RE.test(t)) {
+      if (!timers.length) return "Таймера нет.";
+      const first = timers.reduce((a, b) => (b.endAt < a.endAt ? b : a));
+      const left = Math.max(1, Math.ceil((first.endAt - Date.now()) / 1000));
+      return "Осталось " + fmtDuration(left) + ".";
+    }
+    const sec = timerSeconds(t);
+    if (sec === null || !(sec >= 1)) return "На сколько поставить таймер? Например, на пять минут.";
+    if (sec > TIMER_MAX_SEC) return "Таймер можно поставить не больше чем на 12 часов.";
+    const id = ++timerSeq;
+    const handle = setTimeout(() => {
+      timers = timers.filter(x => x.id !== id);
+      if (typeof window.assistantNotifyNow === "function") window.assistantNotifyNow("Таймер", "Время вышло");
+    }, sec * 1000);
+    timers.push({ id, endAt: Date.now() + sec * 1000, handle });
+    return "Таймер на " + fmtDuration(sec, true) + " поставлен.";
   }
 
   // ---- погода: Open-Meteo, без ключа ----
