@@ -96,6 +96,8 @@
   let riddleOffer = false;   // после ответа можно сказать «да» — новая загадка
   let timers = [];           // активные таймеры: { id, endAt, handle }
   let timerSeq = 0;
+  const TIMERS_KEY = "generic_launcher_assistant_timers_v1";
+  const RIDDLE_KEY = "generic_launcher_assistant_riddle_v1";
   let lastFun = null;        // последний анекдот, стишок, скороговорка или факт: для «ещё» и «объясни»
   let bc = null;             // «Быки и коровы»: { secret, tries }
   let quiz = null;           // викторина: { idx, score, asked }
@@ -298,6 +300,7 @@
       if (!timers.length) return "Таймера нет.";
       timers.forEach(x => clearTimeout(x.handle));
       timers = [];
+      saveTimers();
       return "Таймер отменён.";
     }
     if (TIMER_LEFT_RE.test(t)) {
@@ -309,12 +312,7 @@
     const sec = timerSeconds(t);
     if (sec === null || !(sec >= 1)) return "На сколько поставить таймер? Например, на пять минут.";
     if (sec > TIMER_MAX_SEC) return "Таймер можно поставить не больше чем на 12 часов.";
-    const id = ++timerSeq;
-    const handle = setTimeout(() => {
-      timers = timers.filter(x => x.id !== id);
-      if (typeof window.assistantNotifyNow === "function") window.assistantNotifyNow("Таймер", "Время вышло");
-    }, sec * 1000);
-    timers.push({ id, endAt: Date.now() + sec * 1000, handle });
+    startTimer(Date.now() + sec * 1000);
     return "Таймер на " + fmtDuration(sec, true) + " поставлен.";
   }
 
@@ -404,6 +402,46 @@
     } catch (e) {
       return "Не смогла посчитать запас хода. Попробуйте ещё раз.";
     }
+  }
+
+  // ---- сохранение таймеров и загадки между перезапусками лаунчера (localStorage; без него всё остаётся в памяти) ----
+  function saveTimers() {
+    try { localStorage.setItem(TIMERS_KEY, JSON.stringify(timers.map(x => x.endAt))); } catch (e) { /* без хранилища — только в памяти */ }
+  }
+  function startTimer(endAt) {
+    const id = ++timerSeq;
+    const handle = setTimeout(() => {
+      timers = timers.filter(x => x.id !== id);
+      saveTimers();
+      if (typeof window.assistantNotifyNow === "function") window.assistantNotifyNow("Таймер", "Время вышло");
+    }, Math.max(0, endAt - Date.now()));
+    timers.push({ id, endAt, handle });
+    saveTimers();
+  }
+  function restoreTimers() {
+    let ends = [];
+    try { ends = JSON.parse(localStorage.getItem(TIMERS_KEY) || "[]"); } catch (e) { ends = []; }
+    if (!Array.isArray(ends)) return;
+    for (const endAt of ends) {
+      if (typeof endAt !== "number") continue;
+      if (endAt <= Date.now()) {
+        // Закончился, пока лаунчер был закрыт: сообщаем, когда интерфейс уже поднялся.
+        setTimeout(() => { if (typeof window.assistantNotifyNow === "function") window.assistantNotifyNow("Таймер", "Время вышло"); }, 3000);
+      } else startTimer(endAt);
+    }
+    saveTimers();
+  }
+  function persistRiddle() {
+    try {
+      if (riddleQuestion && riddleAnswer) localStorage.setItem(RIDDLE_KEY, JSON.stringify({ q: riddleQuestion, a: riddleAnswer }));
+      else localStorage.removeItem(RIDDLE_KEY);
+    } catch (e) { /* без хранилища — только в памяти */ }
+  }
+  function restoreRiddle() {
+    try {
+      const s = JSON.parse(localStorage.getItem(RIDDLE_KEY) || "null");
+      if (s && typeof s.q === "string" && typeof s.a === "string") { riddleQuestion = s.q; riddleAnswer = s.a; riddleOffer = false; }
+    } catch (e) { /* пусто */ }
   }
 
   // ---- погода: Open-Meteo, без ключа ----
@@ -630,5 +668,12 @@
     return forms[2];
   }
 
-  window.assistantFun = answerFun;
+  // После каждого ответа сохраняем загадку, чтобы «какой ответ» работал и после перезапуска.
+  window.assistantFun = async function (text) {
+    const reply = await answerFun(text);
+    persistRiddle();
+    return reply;
+  };
+  restoreRiddle();
+  restoreTimers();
 })();
