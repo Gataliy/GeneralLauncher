@@ -33,6 +33,12 @@
   const TIMER_CANCEL_RE = /(отмени|отменить|сбрось|сбросить|выключи|выключить|убери|убрать|останови|остановить)(?![а-яё]).*таймер|таймер.*(отмени|сбрось|выключи|убери|останови)/i;
   const TIMER_LEFT_RE = /(сколько|осталось|остался|остаток).*таймер|таймер.*(сколько|осталось)/i;
   const TIMER_MAX_SEC = 12 * 3600;
+  const TRIP_RE = /поездк|проехал|проехала|проехали|(сколько|какой|какая|какое).*(ехал|ехала|ехали|километр|расход)|расход/i;
+  const CURRENCY_RE = /курс\s+(доллар|евро|юан|фунт|иен|лир)|(сколько|почём|почем)\s+(стоит\s+)?(доллар|евро|юан|фунт)/i;
+  const CURRENCY_NAME = { "доллар": "доллара", "евро": "евро", "юан": "юаня", "фунт": "фунта", "иен": "иены", "лир": "лиры" };
+  const LANG_RE = /^(англ|немец|франц|испан|итальян|китай|турец|японск|русск)/i;
+  const DAY_MS = 86400000;
+  const FUEL_RE = /запас\s+хода|хватит.*(бензин|топлив)|(бензин|топлив).*(хватит|осталось|остал|запас)|сколько.*(бензин|топлив)/i;
   const EXPLAIN_RE = /^\s*(?:объясни|поясни|почему|а\s+почему|как\s+так)[\s?!.]*$/i;
   const GUESS_RE = /^(?!.*\?)(?!\s*(?:какой|какая|какое|какие|что|сколько|когда|где|почему|зачем|как|куда|кто|чей|сейчас|скажи|расскажи|включи|выключи|открой|закрой|поставь)(?=\s|[?!.]|$))[^\s?!.]+(?:\s+[^\s?!.]+){0,2}[\s?!.]*$/i;
   const QUIZ_RE = /викторин/i;
@@ -111,6 +117,11 @@
     lastFun = null;
     if (!t) return null;
     if (TIMER_RE.test(t)) return timerReply(t);
+    if (FUEL_RE.test(t)) return fuelReply();
+    if (TRIP_RE.test(t)) return tripsReply(t);
+    if (CURRENCY_RE.test(t)) return currencyText(t);
+    const tr = translateRequest(t);
+    if (tr) return translateText(tr.text, tr.lang);
     if (COMMAND_RE.test(t)) return null;
     try {
       if ((bc || quiz) && STOP_RE.test(t)) return endGame();
@@ -299,6 +310,94 @@
     }, sec * 1000);
     timers.push({ id, endAt: Date.now() + sec * 1000, handle });
     return "Таймер на " + fmtDuration(sec, true) + " поставлен.";
+  }
+
+  // ---- поездки: данные из trips.js (window.tripsLog), без сети ----
+  function fmtKm(v) { return String(Math.round(v * 10) / 10).replace(".", ","); }
+  function fmtTripTime(ms) {
+    const mins = Math.round(ms / 60000);
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return h ? h + " ч " + m + " мин" : m + " мин";
+  }
+  function dayStart(offset) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + offset); return d.getTime(); }
+  function fmtDay(ms) { const d = new Date(ms); const p = n => String(n).padStart(2, "0"); return p(d.getDate()) + "." + p(d.getMonth() + 1); }
+  function tripsReply(t) {
+    try {
+      const list = typeof window.tripsLog === "function" ? window.tripsLog() : [];
+      if (!list.length) return "Поездок пока не записано.";
+      const last = list[list.length - 1];
+      if (/расход/i.test(t)) {
+        const withFuel = list.slice().reverse().find(x => typeof x.per100 === "number");
+        if (!withFuel) return "Расход не посчитан: за поездки нет данных о топливе.";
+        return "Расход на последней поездке с данными: " + fmtKm(withFuel.per100) + " л/100 км (" + fmtDay(withFuel.start) + ").";
+      }
+      if (/последн/i.test(t)) {
+        return "Последняя поездка: " + fmtKm(last.distKm) + " км, в пути " + fmtTripTime(last.movingMs) + ", средняя " + last.avgKmh + " км/ч, максимум " + last.maxKmh + " км/ч.";
+      }
+      let from = dayStart(0), to = Infinity, title = "Сегодня";
+      if (/вчера/i.test(t)) { from = dayStart(-1); to = dayStart(0); title = "Вчера"; }
+      else if (/недел|7 дн/i.test(t)) { from = Date.now() - 7 * DAY_MS; title = "За неделю"; }
+      else if (/всего|за все|за всё/i.test(t)) { from = 0; title = "Всего"; }
+      const sel = list.filter(x => x.start >= from && x.start < to);
+      if (!sel.length) return title + " поездок не было.";
+      const km = sel.reduce((s, x) => s + x.distKm, 0);
+      const ms = sel.reduce((s, x) => s + x.movingMs, 0);
+      return title + ": " + fmtKm(km) + " км, поездок " + sel.length + ", в пути " + fmtTripTime(ms) + ".";
+    } catch (e) {
+      return "Не смогла посчитать поездки. Попробуйте ещё раз.";
+    }
+  }
+
+  // ---- перевод: «переведи X на английский», «как будет X по-английски» ----
+  function translateRequest(t) {
+    let m = t.match(/^\s*переведи(?:те)?\s+(?:«([^»]+)»|"([^"]+)"|(.+?))\s+на\s+(\S+?)[\s?!.]*$/i);
+    if (m && LANG_RE.test(m[4])) return { text: m[1] || m[2] || m[3], lang: m[4] };
+    m = t.match(/^\s*как\s+(?:будет\s+)?(.+?)\s+по[- ]?(\S+?)[\s?!.]*$/i);
+    if (m && LANG_RE.test(m[2])) return { text: m[1], lang: m[2] };
+    return null;
+  }
+  async function translateText(text, lang) {
+    try {
+      if (!hasText()) return NO_KEY_TEXT;
+      const reply = await window.assistantPlain([
+        { role: "system", content: "Переведи текст на язык: " + lang + ". Ответь только переводом, без кавычек, пояснений и транскрипции." },
+        { role: "user", content: String(text).slice(0, QUESTION_MAX) }
+      ]);
+      return reply || "Не получилось перевести. Попробуйте ещё раз.";
+    } catch (e) {
+      return "Не получилось перевести. Попробуйте ещё раз.";
+    }
+  }
+
+  // ---- курс валют: поиск в интернете, если он включён в настройках ----
+  async function currencyText(t) {
+    try {
+      const cur = ((t.match(/доллар|евро|юан|фунт|иен|лир/i) || ["евро"])[0]).toLowerCase();
+      const name = CURRENCY_NAME[cur] || cur;
+      if (typeof window.assistantSearch !== "function") return "Курс ищу в интернете. Включите поиск во вкладке «Ассистент» в настройках.";
+      const found = await window.assistantSearch("курс " + name + " к рублю сегодня", "Ответь коротко: курс к рублю на сегодня, с датой. Если точных данных нет, так и скажи.");
+      return found || "Поиск выключен. Включите его во вкладке «Ассистент» в настройках, и я найду курс.";
+    } catch (e) {
+      return "Курс сейчас не получилось узнать. Попробуйте ещё раз.";
+    }
+  }
+
+  // ---- запас хода: уровень топлива из trips.js, расход — из последних поездок с данными ----
+  function fmtNum(v) { return String(Math.round(v * 10) / 10).replace(".", ","); }
+  function fuelReply() {
+    try {
+      const fuel = typeof window.tripsFuel === "function" ? window.tripsFuel() : null;
+      if (!fuel || typeof fuel.pct !== "number") return "Уровень топлива сейчас неизвестен: машина его не отдаёт.";
+      const liters = fuel.pct * fuel.tankLiters / 100;
+      const head = "Осталось примерно " + fmtNum(liters) + " л (" + Math.round(fuel.pct) + "%).";
+      const list = typeof window.tripsLog === "function" ? window.tripsLog() : [];
+      const rates = list.filter(x => typeof x.per100 === "number").slice(-10).map(x => x.per100);
+      if (!rates.length) return head + " Расход пока не посчитан, поэтому запас хода не назову.";
+      const avg = rates.reduce((s, v) => s + v, 0) / rates.length;
+      return head + " Средний расход за последние поездки: " + fmtNum(avg) + " л/100 км. Хватит примерно на " + Math.round(liters / avg * 100) + " км.";
+    } catch (e) {
+      return "Не смогла посчитать запас хода. Попробуйте ещё раз.";
+    }
   }
 
   // ---- погода: Open-Meteo, без ключа ----

@@ -206,4 +206,5 @@
   window.tripsLastSummary = () => (trips.length ? trips[trips.length - 1] : null);
   window.openTripsScreen = () => openTrips();
   window.tripsTick = tick;
+  window.tripsFuel = () => ({ pct: fuelNow(), tankLiters: FUEL_TANK_LITERS });
 })();
