@@ -40,8 +40,8 @@
   function clamp(value, [min, max]) { return Math.min(max, Math.max(min, Math.round(value))); }
   function flag(value, fallback) { return typeof value === "boolean" ? value : fallback; }
   // Температура зоны: null — не менять; LO и HI — крайние положения шкалы; иначе число в пределах, шаг 0.5.
-  // На машине LO — 16 °C, HI — 30 °C: в команду уходят эти числа.
-  function tempWire(value) { return value === "LO" ? 16 : value === "HI" ? 30 : value; }
+  // На машине LO — 15 °C, HI — 31 (машина отдаёт 15 и 31, а их показывает как LO и HI): в команду уходят эти числа.
+  function tempWire(value) { return value === "LO" ? 15 : value === "HI" ? 31 : value; }
   function tempOrNull(value, [min, max]) {
     if (value === "LO" || value === "HI") return value;
     const n = Number(value);
