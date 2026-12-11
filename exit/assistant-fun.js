@@ -68,7 +68,7 @@
   const TEXTS_URL = "https://raw.githubusercontent.com/Gataliy/generallauncher/main/assistant/texts.json";
   const PROMPT_KEYS = ["joke", "tongue", "poem", "fact", "riddle", "hint", "explain"];
   const FUN_TASK_KEYS = ["joke", "tongue", "poem", "fact"];
-  const CONTENT_KEYS = { joke: "jokes", tongue: "tongue", poem: "poems" };   // какие списки с GitHub (поле content) берутся для задачи
+  const CONTENT_KEYS = { joke: "jokes", tongue: "tongue", poem: "poems", fact: "facts" };   // какие списки с GitHub (поле content) берутся для задачи
   let remoteTexts = null;
 
   // Пустое или слишком длинное значение пропускается: остаётся текст из кода.
@@ -121,8 +121,8 @@
           .map(r => ({ q: r.q.trim(), a: r.a.trim() }))
           .slice(0, 300)
         : [];
-      const found = { jokes: strings(data.content.jokes, 600, 300), tongue: strings(data.content.tongue, 300, 200), poems: strings(data.content.poems, 1200, 100), riddles: riddleList };
-      if (found.jokes.length || found.tongue.length || found.poems.length || found.riddles.length) content = found;
+      const found = { jokes: strings(data.content.jokes, 600, 300), tongue: strings(data.content.tongue, 300, 200), poems: strings(data.content.poems, 1200, 100), riddles: riddleList, facts: strings(data.content.facts, 600, 300) };
+      if (found.jokes.length || found.tongue.length || found.poems.length || found.riddles.length || found.facts.length) content = found;
     }
     let feeds = null;
     if (Array.isArray(data.feeds)) {
@@ -149,12 +149,21 @@
       };
       const list = data.holidays
         .filter(h => h && validDay(h.md) && typeof h.name === "string" && h.name.trim() && h.name.trim().length <= 60)
-        .map(h => ({ md: h.md, name: h.name.trim() }))
+        .map(h => ({ md: h.md, name: h.name.trim(), greeting: typeof h.greeting === "string" ? h.greeting.trim().slice(0, 300) : "" }))
         .slice(0, 100);
       if (list.length) holidays = list;
     }
-    return funRules || Object.keys(prompts).length || voiceStop || quiz || tutorial || models || content || feeds || gameStop || holidays
-      ? { funRules, prompts, voiceStop, quiz, tutorial, models, content, feeds, gameStop, holidays } : null;
+    let replies = null;
+    if (data.replies && typeof data.replies === "object" && !Array.isArray(data.replies)) {
+      const found = {};
+      for (const [key, value] of Object.entries(data.replies)) {
+        const text = typeof value === "string" ? value.trim() : "";
+        if (/^[a-z_]{1,40}$/.test(key) && text && text.length <= 200) found[key] = text;
+      }
+      if (Object.keys(found).length) replies = found;
+    }
+    return funRules || Object.keys(prompts).length || voiceStop || quiz || tutorial || models || content || feeds || gameStop || holidays || replies
+      ? { funRules, prompts, voiceStop, quiz, tutorial, models, content, feeds, gameStop, holidays, replies } : null;
   }
 
   // Инструкция с GitHub, если она есть; иначе текст из кода. Общие правила добавляются в конец, как раньше.
