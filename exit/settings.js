@@ -121,31 +121,32 @@
     const favCards = favorites.map((url, i) => `<div class="look-card fav-card"><span class="look-prev"><img src="${escapeHtml(url)}" alt=""></span><span class="look-name">Обои ${i + 1}</span><button type="button" class="fav-remove" data-remove="${i}">Удалить</button></div>`).join("");
     const source = wallpaperSource();
     const servers = enabledServerIds();
-    const sources = [["online", "Из сети"], ["local", "Свои файлы"], ["newyear", "Новый год"], ["dark", "Тёмные"]];
+    const ownKinds = [["local", "Встроенные"], ["newyear", "Новый год"], ["dark", "Тёмные"]];
+    const isOwn = ownKinds.some(([v]) => v === source);
     let details = "";
     if (source === "online") {
       if (!remoteServers) loadServerList().then(ok => { if (ok) render(); });
       details = `
-        <div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Серверы</span><small>Используются по очереди. Выключенные не запрашиваются</small></span><div class="set-row">${serverList().map(server => `<button type="button" data-server="${server.id}" class="${servers.includes(server.id) ? "on" : ""}">${server.name}</button>`).join("")}</div></div>
+        <div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Серверы</span><small>Используются по очереди. Выключенные не запрашиваются</small></span><div class="set-row">${serverList().length ? serverList().map(server => `<button type="button" data-server="${server.id}" class="${servers.includes(server.id) ? "on" : ""}">${server.name}</button>`).join("") : '<small>Список не загрузился: нужна связь с GitHub</small>'}</div></div>
         <div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Свой сервер</span><small>Адрес картинки, где {w} и {h} заменяются размером экрана. Пусто — не использовать</small></span><div class="set-row set-custom"><input type="url" id="wall-custom" aria-label="Свой сервер картинок" placeholder="https://..." value="${escapeHtml(customServerUrl())}"><button type="button" data-act="custom-save">Сохранить</button></div></div>`;
     } else if (source === "local") {
       const pickedNow = localPickIndex();
       details = localOpen
-        ? `<div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Свои картинки</span><small>Нажмите картинку, чтобы поставить её на главный экран. Всего: ${LOCAL_WALLPAPERS.length}</small></span><div class="local-grid">${LOCAL_WALLPAPERS.map((url, i) => `<button type="button" data-pick="${i}" class="local-cell${i === (pickedNow >= 0 ? pickedNow : 0) ? " on" : ""}"><img src="${escapeHtml(url)}" alt=""></button>`).join("")}</div><div class="set-row local-close-row"><button type="button" class="local-close" data-local-close aria-label="Закрыть">×</button></div></div>`
-        : `<p class="set-block-note">Нажмите на «Свои файлы» ещё раз, чтобы увидеть все свои обои (${LOCAL_WALLPAPERS.length}).</p>`;
+        ? `<div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Встроенные картинки</span><small>Нажмите картинку, чтобы поставить её на главный экран. Всего: ${LOCAL_WALLPAPERS.length}</small></span><div class="local-grid">${LOCAL_WALLPAPERS.map((url, i) => `<button type="button" data-pick="${i}" class="local-cell${i === (pickedNow >= 0 ? pickedNow : 0) ? " on" : ""}"><img src="${escapeHtml(url)}" alt=""></button>`).join("")}</div><div class="set-row local-close-row"><button type="button" class="local-close" data-local-close aria-label="Закрыть">×</button></div></div>`
+        : `<p class="set-block-note">Нажмите на «Встроенные» ещё раз, чтобы увидеть все встроенные обои (${LOCAL_WALLPAPERS.length}).</p>`;
     } else if (WALLPAPER_PACKS[source]) {
       const pack = WALLPAPER_PACKS[source];
       const items = packCached(source);
       const pickedPack = packPickIndex(source, items.length);
       if (!items.length) loadPackList(source).then(list => { if (list.length) render(); });
       details = items.length
-        ? `<div class="set-line stack"><span class="set-line-text"><span class="set-line-name">${escapeHtml(sources.find(item => item[0] === source)[1])}</span><small>Картинки с сервера, отдельно от «Своих файлов». Всего: ${items.length}</small></span><div class="local-grid">${items.map((item, i) => `<button type="button" data-pack="${source}" data-pack-index="${i}" class="local-cell${i === (pickedPack >= 0 ? pickedPack : 0) ? " on" : ""}"><img src="${escapeHtml(packUrl(source, item))}" alt=""></button>`).join("")}</div></div>`
+        ? `<div class="set-line stack"><span class="set-line-text"><span class="set-line-name">${escapeHtml(ownKinds.find(item => item[0] === source)[1])}</span><small>Картинки с сервера, отдельно от встроенных. Всего: ${items.length}</small></span><div class="local-grid">${items.map((item, i) => `<button type="button" data-pack="${source}" data-pack-index="${i}" class="local-cell${i === (pickedPack >= 0 ? pickedPack : 0) ? " on" : ""}"><img src="${escapeHtml(packUrl(source, item))}" alt=""></button>`).join("")}</div></div>`
         : `<p class="set-block-note">${pack.label} обоев пока нет. Список загрузится с сервера, когда появится связь.</p>`;
     }
     body.innerHTML = `
       <div class="set-block">
         <h4 class="set-block-title">Фон</h4>
-        <div class="set-line stack"><div class="set-subtabs">${sources.map(([v, t]) => `<button type="button" data-source="${v}" class="${source === v ? "active" : ""}" aria-pressed="${source === v}">${t}</button>`).join("")}</div></div>
+        <div class="set-line stack"><div class="set-subtabs">${[["online", "Из сети"], ["own", "Свои"]].map(([v, t]) => `<button type="button" data-source="${v}" class="${(v === "own" ? isOwn : source === v) ? "active" : ""}" aria-pressed="${v === "own" ? isOwn : source === v}">${t}</button>`).join("")}</div>${isOwn ? `<div class="set-subtabs">${ownKinds.map(([v, t]) => `<button type="button" data-source="${v}" class="${source === v ? "active" : ""}" aria-pressed="${source === v}">${t}</button>`).join("")}</div>` : ""}</div>
         ${details}
       </div>
       <div class="set-block">
@@ -175,13 +176,19 @@
       }
     })));
     body.querySelectorAll("[data-source]").forEach(button => button.addEventListener("click", () => {
-      if (button.dataset.source === "local" && source === "local") {
+      const value = button.dataset.source;
+      if (value === "own" && isOwn) return;
+      if (value === "local" && source === "local") {
         localOpen = !localOpen;
         render();
         return;
       }
       localOpen = false;
-      try { localStorage.setItem(WALLPAPER_SOURCE_KEY, button.dataset.source); } catch (error) { /* keep going */ }
+      const next = value === "own" ? savedOwnKind() : value;
+      if (ownKinds.some(([kind]) => kind === next)) {
+        try { localStorage.setItem(OWN_KIND_KEY, next); } catch (error) { /* keep going */ }
+      }
+      try { localStorage.setItem(WALLPAPER_SOURCE_KEY, next); } catch (error) { /* keep going */ }
       setHeroWallpaper(true);
       render();
     }));
@@ -218,8 +225,16 @@
     if (clear) clear.addEventListener("click", () => { saveWallpaperFavorites([]); render(); });
   }
 
-  // "Свои файлы": the grid of all own pictures opens on the second tap of the tab.
+  // «Встроенные»: сетка всех картинок открывается вторым нажатием на эту вкладку.
   let localOpen = false;
+  const OWN_KIND_KEY = "generic_launcher_wallpaper_own_kind_v1";
+  // Вкладка «Свои» помнит, какой набор был открыт последним: «Встроенные», «Новый год» или «Тёмные».
+  function savedOwnKind() {
+    try {
+      const value = localStorage.getItem(OWN_KIND_KEY);
+      return ["local", "newyear", "dark"].includes(value) ? value : "local";
+    } catch (error) { return "local"; }
+  }
   // Small pictures for the widgets in the Cards tab: the same glyph each widget shows on the home screen.
   const SVG_OPEN = '<svg viewBox="0 0 24 24" aria-hidden="true">';
   const CARD_ICONS = {

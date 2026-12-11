@@ -38,56 +38,12 @@ const LOCAL_WALLPAPERS = [
   "images/wallpapers/nord-mountain-sunset.jpg",
   "images/wallpapers/winding-mountain-road-sunset.jpg"
 ];
-// Curated Unsplash photos (direct CDN links, the same list as in the Tomsk dashboard). They load on the head unit and are tried first.
-const UNSPLASH_WALLPAPERS = [
-  "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1486870591958-9b9d0d1dda99?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1418065460487-3e41a6c84dc5?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1472214103451-9374bd1c798e?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1473773508845-188df298d2d1?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1505142468610-359e7d316be0?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1493246507139-91e8fad9978e?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1502139214982-d0ad755818d8?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1419833173245-f59e1b93f9ee?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1432251407527-504a6b4174a2?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1414609245224-afa02bfb3fda?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1426604966848-d7adac402bff?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1557682250-33bd709cbe85?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1557682224-5b8590cd9ec5?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1557682260-96773eb01377?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1518621736915-f3b1c41bfd00?auto=format&fit=crop&w=1920&q=85",
-  "https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?auto=format&fit=crop&w=1920&q=85"
-];
-
-// Online servers. Each one can be switched off in the settings sheet, Wallpapers tab.
-const WALLPAPER_SERVER_IDS = [
-  { id: "unsplash", name: "Unsplash (Томск)", url: () => UNSPLASH_WALLPAPERS[Math.floor(Math.random() * UNSPLASH_WALLPAPERS.length)] },
-  { id: "loremflickr", name: "LoremFlickr", url: (w, h, r) => `https://loremflickr.com/${w}/${h}/landscape/all?lock=${r}` },
-  { id: "loremflickrcn", name: "LoremFlickr CN (Россия)", url: (w, h, r) => `https://loremflickrcn.com/${w}/${h}/landscape?random&lock=${r}` },
-  { id: "picsum_proxy", name: "Picsum через jcartools.ru (Россия)", url: (w, h, r) => `https://jcartools.ru/run/picsum_proxy.php?${w}/${h}&r=${r}` },
-  { id: "picsum", name: "Picsum", url: (w, h, r) => `https://picsum.photos/${w}/${h}?r=${r}` },
-  { id: "placekitten", name: "PlaceKitten", url: (w, h) => `https://placekitten.com/${w}/${h}?image=${Math.floor(Math.random() * 100)}` }
-];
-
-// Серверы из wallpapers/servers.json на GitHub. Пока файл не открылся, работает список из кода выше.
+// Список серверов — только wallpapers/servers.json на GitHub. Между запусками хранится последний удачный список.
 const SERVER_LIST_KEY = "generic_launcher_wallpaper_server_list_v1";
 let remoteServers = null;
 
 function serverList() {
-  return remoteServers || WALLPAPER_SERVER_IDS;
+  return remoteServers || [];
 }
 
 function validRemoteServers(data) {
@@ -284,7 +240,10 @@ function localWallpaperFor(force) {
 
 async function setHeroWallpaper(force = false) {
   const source = wallpaperSource();
-  if (source === "online") loadServerList();
+  if (source === "online") {
+    if (serverList().length) loadServerList();
+    else await loadServerList();
+  }
   if (WALLPAPER_PACKS[source]) {
     const pack = WALLPAPER_PACKS[source];
     const items = await loadPackList(source);
@@ -308,7 +267,7 @@ async function setHeroWallpaper(force = false) {
     const path = localWallpaperFor(force);
     if (!path) {
       applyWallpaperUrl("");
-      wallpaperNotice("Своих обоев пока нет. Добавьте файлы в список LOCAL_WALLPAPERS в wallpaper.js");
+      wallpaperNotice("Встроенных обоев пока нет. Добавьте файлы в список LOCAL_WALLPAPERS в wallpaper.js");
       return;
     }
     applyWallpaperUrl(path);
@@ -329,6 +288,11 @@ async function setHeroWallpaper(force = false) {
   // Already set today: no new request unless the user asks for a new picture.
   if (!force && saved && savedDay === todayKey()) return;
 
+  if (!serverList().length) {
+    if (!saved && LOCAL_WALLPAPERS.length) applyWallpaperUrl(localWallpaperFor(false));
+    wallpaperNotice("Список серверов не загрузился: нужна связь с GitHub");
+    return;
+  }
   const candidates = wallpaperCandidates();
   if (!candidates.length) {
     wallpaperNotice("Не выбран ни один сервер обоев. Включите его в настройках");
