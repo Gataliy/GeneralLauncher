@@ -44,6 +44,12 @@
     focused = null;
   }
 
+  // Текст шага с GitHub (assistant/texts.json, поле tutorial), если он есть; иначе текст из кода.
+  function stepText(i, step) {
+    const remote = window.assistantTexts && window.assistantTexts.tutorial;
+    return (remote && remote[i]) || step.text;
+  }
+
   function show() {
     const step = STEPS[index];
     clearFocus();
@@ -60,7 +66,7 @@
       }
     }
     countEl.textContent = `Шаг ${index + 1} из ${STEPS.length}`;
-    textEl.textContent = step.text;
+    textEl.textContent = stepText(index, step);
     nextButton.textContent = index === STEPS.length - 1 ? "Готово" : "Далее";
     placeCard(step);
   }

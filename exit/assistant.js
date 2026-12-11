@@ -38,6 +38,12 @@
   const DEFAULT_OPENAI_MODEL = "gpt-6-luna";   // ключ OpenAI уходит только на адреса api.openai.com
   const OPENAI_KEY_KEY = "generic_launcher_assistant_openai_key_v1";
   const OPENAI_MODEL_KEY = "generic_launcher_assistant_openai_model_v1";
+  // Названия моделей и список снятых с Groq берутся с GitHub (assistant/texts.json, поле models); без них — значения выше.
+  function remoteModels() { return (window.assistantTexts && window.assistantTexts.models) || {}; }
+  function mainDefaultModel() { return remoteModels().main || DEFAULT_MODEL; }
+  function fallbackDefaultModel() { return remoteModels().fallback || DEFAULT_FALLBACK_MODEL; }
+  function openaiDefaultModel() { return remoteModels().openai || DEFAULT_OPENAI_MODEL; }
+  function retiredModels() { return [...new Set([...RETIRED_FALLBACK_MODELS, ...(remoteModels().retired || [])])]; }
   const GIGA_MODEL = "GigaChat-2-Max";
   const GIGA_SCOPE = "GIGACHAT_API_PERS";
   // Схемы ответа для GigaChat (response_format типа json_schema, как в SDK gigachat): reply — текст, action — действие.
@@ -382,11 +388,11 @@
     '</div>' +
     FOLD_BLOCK("Groq", "groq",
       FIELD_ROW("Ключ", "Начинается с gsk_", SECRET_FIELD("assistant-key")) +
-      FIELD_ROW("Основная модель", "По умолчанию " + DEFAULT_MODEL, TEXT_FIELD("assistant-model", ' placeholder="' + DEFAULT_MODEL + '"')) +
-      FIELD_ROW("Запасная модель", "По умолчанию " + DEFAULT_FALLBACK_MODEL, TEXT_FIELD("assistant-fallback", ' placeholder="' + DEFAULT_FALLBACK_MODEL + '"'))) +
+      FIELD_ROW("Основная модель", "По умолчанию " + mainDefaultModel(), TEXT_FIELD("assistant-model", ' placeholder="' + mainDefaultModel() + '"')) +
+      FIELD_ROW("Запасная модель", "По умолчанию " + fallbackDefaultModel(), TEXT_FIELD("assistant-fallback", ' placeholder="' + fallbackDefaultModel() + '"'))) +
     FOLD_BLOCK("OpenAI (ChatGPT)", "openai",
       FIELD_ROW("Ключ", "Начинается с sk-. Уходит только на api.openai.com", SECRET_FIELD("assistant-openai-key")) +
-      FIELD_ROW("Модель", "По умолчанию " + DEFAULT_OPENAI_MODEL, TEXT_FIELD("assistant-openai-model", ' placeholder="' + DEFAULT_OPENAI_MODEL + '"'))) +
+      FIELD_ROW("Модель", "По умолчанию " + openaiDefaultModel(), TEXT_FIELD("assistant-openai-model", ' placeholder="' + openaiDefaultModel() + '"'))) +
     FOLD_BLOCK("Резервный провайдер", "backup",
       FIELD_ROW("Адрес", "https://…/chat/completions, только https", TEXT_FIELD("assistant-backup-url")) +
       FIELD_ROW("Ключ", "Уходит только на этот адрес", SECRET_FIELD("assistant-backup-key")) +
@@ -531,13 +537,13 @@
 
   function fillSettings() {
     settingsRoot.querySelector(".assistant-key").value = readStored(KEY_KEY, "");
-    settingsRoot.querySelector(".assistant-model").value = readStored(MODEL_KEY, DEFAULT_MODEL);
+    settingsRoot.querySelector(".assistant-model").value = readStored(MODEL_KEY, mainDefaultModel());
     settingsRoot.querySelector(".assistant-fallback").value = readFallback();
     settingsRoot.querySelector(".assistant-backup-url").value = readStored(BACKUP_URL_KEY, DEFAULT_BACKUP_URL);
     settingsRoot.querySelector(".assistant-backup-key").value = readStored(BACKUP_KEY_KEY, "");
     settingsRoot.querySelector(".assistant-backup-model").value = readStored(BACKUP_MODEL_KEY, DEFAULT_BACKUP_MODEL);
     settingsRoot.querySelector(".assistant-openai-key").value = readStored(OPENAI_KEY_KEY, "");
-    settingsRoot.querySelector(".assistant-openai-model").value = readStored(OPENAI_MODEL_KEY, DEFAULT_OPENAI_MODEL);
+    settingsRoot.querySelector(".assistant-openai-model").value = readStored(OPENAI_MODEL_KEY, openaiDefaultModel());
     settingsRoot.querySelector(".assistant-giga-key").value = readStored(GIGA_KEY_KEY, "");
     settingsRoot.querySelector(".assistant-yandex-url").value = readStored(YANDEX_URL_KEY, "");
     settingsRoot.querySelector(".assistant-yandex-secret").value = readStored(YANDEX_SECRET_KEY, "");
@@ -1099,7 +1105,7 @@
   // Ответ читаем как у Groq; JSON-режима у GigaChat нет, формат задаёт промпт.
   function gigaKey() { return readStored(GIGA_KEY_KEY, "").trim().replace(/^Basic\s+/i, ""); }
   function openaiKey() { return readStored(OPENAI_KEY_KEY, "").trim(); }
-  function openaiModel() { return readStored(OPENAI_MODEL_KEY, DEFAULT_OPENAI_MODEL).trim() || DEFAULT_OPENAI_MODEL; }
+  function openaiModel() { return readStored(OPENAI_MODEL_KEY, openaiDefaultModel()).trim() || openaiDefaultModel(); }
   // «Думать дольше» включено по умолчанию; выключатель в настройках ассистента.
   function thinkLonger() { return readStored(THINK_KEY, "1") !== "0"; }
   const thinkRejected = new Set();   // модели, которые не приняли reasoning_effort (до перезапуска)
@@ -1240,12 +1246,12 @@
   // Запасная модель из Настроек; пустая или снятая с Groq — запасная по умолчанию.
   function readFallback() {
     const saved = readStored(FALLBACK_KEY, "").trim();
-    return saved && !RETIRED_FALLBACK_MODELS.includes(saved) ? saved : DEFAULT_FALLBACK_MODEL;
+    return saved && !retiredModels().includes(saved) ? saved : fallbackDefaultModel();
   }
 
   // Ошибка показывается от основной модели: ошибка запасной раньше подменяла её (например, 404 у снятой модели).
   async function askModel(key, messages, stream, textOnly = false) {
-    const models = [...new Set([readStored(MODEL_KEY, DEFAULT_MODEL).trim(), readFallback()].filter(Boolean))];
+    const models = [...new Set([readStored(MODEL_KEY, mainDefaultModel()).trim(), readFallback()].filter(Boolean))];
     let firstError = null;
     for (const model of models) {
       if (stream) stream.restart();
@@ -1440,7 +1446,7 @@
       const response = await fetch(OPENAI_RESPONSES_URL, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: "Bearer " + key },
-        body: JSON.stringify({ model: String(model || DEFAULT_OPENAI_MODEL), instructions, input, tools: [{ type: "web_search" }], max_output_tokens: 4096 }),
+        body: JSON.stringify({ model: String(model || openaiDefaultModel()), instructions, input, tools: [{ type: "web_search" }], max_output_tokens: 4096 }),
         signal: controller.signal
       });
       if (!response.ok) {

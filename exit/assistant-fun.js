@@ -88,7 +88,29 @@
       if (list.length && list.length <= 40) voiceStop = list;
     }
     const funRules = clean(data.funRules, 1000);
-    return funRules || Object.keys(prompts).length || voiceStop ? { funRules, prompts, voiceStop } : null;
+    let quiz = null;
+    if (Array.isArray(data.quiz)) {
+      const ok = item => Array.isArray(item) && typeof item[0] === "string" && item[0].trim() && item[0].trim().length <= 200
+        && Array.isArray(item[1]) && item[1].length >= 1 && item[1].length <= 6
+        && item[1].every(a => typeof a === "string" && a.trim() && a.trim().length <= 40)
+        && typeof item[2] === "string" && item[2].trim() && item[2].trim().length <= 60;
+      const list = data.quiz.filter(ok).map(item => [item[0].trim(), item[1].map(a => a.trim().toLowerCase()), item[2].trim()]);
+      if (list.length >= 3 && list.length <= 100) quiz = list;
+    }
+    let tutorial = null;
+    if (Array.isArray(data.tutorial)) {
+      const list = data.tutorial.slice(0, 14).map(item => typeof item === "string" && item.trim() && item.trim().length <= 200 ? item.trim() : null);
+      if (list.some(Boolean)) tutorial = list;
+    }
+    let models = null;
+    if (data.models && typeof data.models === "object") {
+      const name = value => typeof value === "string" && /^[A-Za-z0-9._\/-]{1,80}$/.test(value.trim()) ? value.trim() : null;
+      const retiredList = Array.isArray(data.models.retired) ? data.models.retired.map(name).filter(Boolean).slice(0, 20) : null;
+      const found = { main: name(data.models.main), fallback: name(data.models.fallback), openai: name(data.models.openai), retired: retiredList };
+      if (found.main || found.fallback || found.openai || (retiredList && retiredList.length)) models = found;
+    }
+    return funRules || Object.keys(prompts).length || voiceStop || quiz || tutorial || models
+      ? { funRules, prompts, voiceStop, quiz, tutorial, models } : null;
   }
 
   // Инструкция с GitHub, если она есть; иначе текст из кода. Общие правила добавляются в конец, как раньше.
@@ -125,7 +147,7 @@
   loadAssistantTexts();
 
   // Вопросы викторины: [вопрос, варианты ответа в нижнем регистре, как показать правильный ответ].
-  const QUIZ = [
+  const QUIZ_CODE = [
     ["Какая планета самая большая в Солнечной системе?", ["юпитер"], "Юпитер"],
     ["Сколько ног у паука?", ["восемь", "8"], "восемь"],
     ["Какой химический символ у золота?", ["au", "ау"], "Au"],
@@ -673,15 +695,22 @@
 
   // ---- викторина ----
 
+  // Вопросы с GitHub, если их хватает (не меньше трёх) и они прошли проверку; иначе список из кода.
+  function quizItems() {
+    const list = remoteTexts && remoteTexts.quiz;
+    return list && list.length >= 3 ? list : QUIZ_CODE;
+  }
+
   function startQuiz() {
-    quiz = { idx: Math.floor(Math.random() * QUIZ.length), score: 0, asked: 0 };
+    const list = quizItems();
+    quiz = { list, idx: Math.floor(Math.random() * list.length), score: 0, asked: 0 };
     bc = null;
-    return "Викторина! Первый вопрос: " + QUIZ[quiz.idx][0];
+    return "Викторина! Первый вопрос: " + quiz.list[quiz.idx][0];
   }
 
   function quizAnswer(t) {
-    const accepted = QUIZ[quiz.idx][1];
-    const shown = QUIZ[quiz.idx][2];
+    const accepted = quiz.list[quiz.idx][1];
+    const shown = quiz.list[quiz.idx][2];
     if (answerOk(t, accepted)) {
       quiz.score += 1;
       quiz.asked += 1;
@@ -695,9 +724,9 @@
   }
 
   function nextQuestion() {
-    const others = QUIZ.map((_, i) => i).filter(i => i !== quiz.idx);
+    const others = quiz.list.map((_, i) => i).filter(i => i !== quiz.idx);
     quiz.idx = others[Math.floor(Math.random() * others.length)];
-    return QUIZ[quiz.idx][0];
+    return quiz.list[quiz.idx][0];
   }
 
   function endGame() {
