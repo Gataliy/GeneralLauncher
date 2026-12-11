@@ -62,6 +62,68 @@
   const CITY_PROMPT = "Ты переводишь название города. Ответь только английским названием этого города в именительном падеже, " +
     "одним словом, без пояснений и знаков препинания.";
 
+  // ---- Тексты с GitHub: assistant/texts.json. Инструкции для шуток, загадок и фактов и фразы паузы.
+  // Если файл не открылся, работают тексты из кода. Последний удачный файл хранится на машине.
+  const TEXTS_KEY = "generic_launcher_assistant_texts_v1";
+  const TEXTS_URL = "https://raw.githubusercontent.com/Gataliy/generallauncher/main/assistant/texts.json";
+  const PROMPT_KEYS = ["joke", "tongue", "poem", "fact", "riddle", "hint", "explain"];
+  const FUN_TASK_KEYS = ["joke", "tongue", "poem", "fact"];
+  let remoteTexts = null;
+
+  // Пустое или слишком длинное значение пропускается: остаётся текст из кода.
+  function cleanTexts(data) {
+    if (!data || typeof data !== "object") return null;
+    const clean = (value, max) => typeof value === "string" && value.trim() && value.trim().length <= max ? value.trim() : null;
+    const source = data.prompts && typeof data.prompts === "object" ? data.prompts : {};
+    const prompts = {};
+    for (const key of PROMPT_KEYS) {
+      const value = clean(source[key], 1500);
+      if (value) prompts[key] = value;
+    }
+    let voiceStop = null;
+    if (Array.isArray(data.voiceStop)) {
+      const list = data.voiceStop
+        .filter(item => typeof item === "string" && item.trim() && item.trim().length <= 40)
+        .map(item => item.trim().toLowerCase());
+      if (list.length && list.length <= 40) voiceStop = list;
+    }
+    const funRules = clean(data.funRules, 1000);
+    return funRules || Object.keys(prompts).length || voiceStop ? { funRules, prompts, voiceStop } : null;
+  }
+
+  // Инструкция с GitHub, если она есть; иначе текст из кода. Общие правила добавляются в конец, как раньше.
+  function assistantPrompt(key, fallback) {
+    const body = remoteTexts && remoteTexts.prompts[key];
+    return body ? body + " " + (remoteTexts.funRules || FUN_RULES) : fallback;
+  }
+
+  async function loadAssistantTexts() {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), NET_TIMEOUT_MS);
+      let data = null;
+      try {
+        const response = await fetch(`${TEXTS_URL}?r=${Date.now()}`, { cache: "no-store", signal: controller.signal });
+        if (response.ok) data = await response.json();
+      } finally { clearTimeout(timer); }
+      const texts = cleanTexts(data);
+      if (!texts) return false;
+      try { localStorage.setItem(TEXTS_KEY, JSON.stringify(texts)); } catch (error) { /* keep going */ }
+      remoteTexts = texts;
+      window.assistantTexts = texts;
+      return true;
+    } catch (error) {
+      console.warn("Тексты ассистента не загрузились", error);
+      return false;
+    }
+  }
+
+  try {
+    remoteTexts = cleanTexts(JSON.parse(localStorage.getItem(TEXTS_KEY) || "null"));
+    window.assistantTexts = remoteTexts;
+  } catch (error) { remoteTexts = null; }
+  loadAssistantTexts();
+
   // Вопросы викторины: [вопрос, варианты ответа в нижнем регистре, как показать правильный ответ].
   const QUIZ = [
     ["Какая планета самая большая в Солнечной системе?", ["юпитер"], "Юпитер"],
@@ -149,8 +211,8 @@
       if (prevFun && MORE_RE.test(t)) return funMore(prevFun);
       if (prevFun && prevFun.search && EXPLAIN_RE.test(t)) return funExplain(prevFun);
       if (RIDDLE_RE.test(t)) return riddle(t);
-      for (const [rx, system, search] of FUN_TASKS) {
-        if (rx.test(t)) return funTask(t, system, search);
+      for (const [index, [rx, fallback, search]] of FUN_TASKS.entries()) {
+        if (rx.test(t)) return funTask(t, assistantPrompt(FUN_TASK_KEYS[index], fallback), search);
       }
       if (WEATHER_RE.test(t) || follow) {
         weatherFollowUp = true;
@@ -183,7 +245,7 @@
   async function riddle(t) {
     if (!hasText()) return NO_KEY_TEXT;
     const raw = await window.assistantPlain([
-      { role: "system", content: RIDDLE_SYSTEM },
+      { role: "system", content: assistantPrompt("riddle", RIDDLE_SYSTEM) },
       { role: "user", content: t.slice(0, QUESTION_MAX) }
     ], FUN_TEMPERATURE);
     const m = raw.match(/ответ\s*:/i);
@@ -224,7 +286,7 @@
   async function riddleHint() {
     if (!hasText()) return NO_KEY_TEXT;
     const raw = await window.assistantPlain([
-      { role: "system", content: HINT_SYSTEM },
+      { role: "system", content: assistantPrompt("hint", HINT_SYSTEM) },
       { role: "user", content: String(riddleQuestion || "").slice(0, QUESTION_MAX) }
     ], FUN_TEMPERATURE);
     return raw.trim() || "Подсказки нет. Скажите «ответ», и назову.";
@@ -250,7 +312,7 @@
   async function funExplain(prev) {
     if (!hasText()) return NO_KEY_TEXT;
     const reply = await window.assistantPlain([
-      { role: "system", content: EXPLAIN_SYSTEM },
+      { role: "system", content: assistantPrompt("explain", EXPLAIN_SYSTEM) },
       { role: "user", content: "Объясни простыми словами: «" + String(prev.text).slice(0, QUESTION_MAX) + "»" }
     ], FUN_TEMPERATURE);
     lastFun = { system: prev.system, search: prev.search, text: prev.text };

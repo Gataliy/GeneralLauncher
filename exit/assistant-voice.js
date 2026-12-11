@@ -67,9 +67,12 @@
   }
 
   // Фразы, которыми разговор ставят на паузу или заканчивают. Сама фраза ассистенту не уходит.
-  const STOP_RE = /^(пауза|поставь на паузу|пауза разговор|закончи(ть)? разговор|заверши(ть)? разговор|хватит)$/i;
+  const STOP_PHRASES = ["пауза", "поставь на паузу", "пауза разговор", "закончи разговор", "закончить разговор", "заверши разговор", "завершить разговор", "хватит"];
+  // Список можно дополнить в assistant/texts.json на GitHub (поле voiceStop). Без него работает список из кода.
   function isStopPhrase(text) {
-    return STOP_RE.test(String(text).trim().replace(/[.!?,;:]+$/, "").trim().toLowerCase());
+    const phrase = String(text).trim().replace(/[.!?,;:]+$/, "").trim().toLowerCase();
+    const list = window.assistantTexts && window.assistantTexts.voiceStop ? window.assistantTexts.voiceStop : STOP_PHRASES;
+    return list.includes(phrase);
   }
 
   function onEvent(event) {
