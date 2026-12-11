@@ -116,6 +116,12 @@ function customServerUrl() {
   try { return (localStorage.getItem(WALLPAPER_CUSTOM_KEY) || "").trim(); } catch (error) { return ""; }
 }
 
+// Сообщения о недоступных обоях идут от ассистента (как уведомления таймера), а не снизу экрана.
+function wallpaperNotice(text) {
+  if (typeof window.assistantNotifyNow === "function") window.assistantNotifyNow("Обои", text);
+  else showToast(text, 5000);
+}
+
 function applyWallpaperUrl(url) {
   // The picture is shown only when the media player is expanded (see styles.css), not on the home screen.
   document.documentElement.style.setProperty("--wallpaper", url ? `url("${url}")` : "none");
@@ -178,7 +184,7 @@ async function setHeroWallpaper(force = false) {
     const path = localWallpaperFor(force);
     if (!path) {
       applyWallpaperUrl("");
-      showToast("Своих обоев пока нет. Добавьте файлы в список LOCAL_WALLPAPERS в wallpaper.js", 5000);
+      wallpaperNotice("Своих обоев пока нет. Добавьте файлы в список LOCAL_WALLPAPERS в wallpaper.js");
       return;
     }
     applyWallpaperUrl(path);
@@ -201,7 +207,7 @@ async function setHeroWallpaper(force = false) {
 
   const candidates = wallpaperCandidates();
   if (!candidates.length) {
-    showToast("Не выбран ни один сервер обоев. Включите его в настройках", 5000);
+    wallpaperNotice("Не выбран ни один сервер обоев. Включите его в настройках");
     return;
   }
   // Nothing saved yet: the built-in picture shows at once, and an online one replaces it when it loads.
@@ -225,11 +231,11 @@ async function setHeroWallpaper(force = false) {
   // No online picture: the built-in gallery is used, so the expanded player still has a wallpaper.
   if (LOCAL_WALLPAPERS.length) {
     applyWallpaperUrl(localWallpaperFor(false));
-    showToastCard("Онлайн-обои не загрузились", { tone: "warning", description: "Показан фон из сборки", duration: 3000 });
+    wallpaperNotice("Онлайн-обои не загрузились, показан фон из сборки");
     return;
   }
-  if (saved) showToastCard("Не удалось загрузить новый фон, оставлен прежний", { tone: "warning", duration: 6000 });
-  else showToastCard("Фон не загрузился: " + errors.join(", "), { tone: "error", duration: 6000 });
+  if (saved) wallpaperNotice("Не удалось загрузить новый фон, оставлен прежний");
+  else wallpaperNotice("Фон не загрузился: " + errors.join(", "));
 }
 
 // Favourite wallpapers. A long press on an empty part of the home screen saves the current picture.
@@ -281,7 +287,7 @@ function wallpaperTap() {
     clearTimeout(timer);
     timer = setTimeout(() => {
       const url = currentWallpaperUrl();
-      if (!url) { showToast("Обои ещё не загружены"); return; }
+      if (!url) { wallpaperNotice("Обои ещё не загружены"); return; }
       const list = loadWallpaperFavorites().filter(item => item !== url);
       list.unshift(url);
       saveWallpaperFavorites(list.slice(0, WALLPAPER_FAVORITES_MAX));
