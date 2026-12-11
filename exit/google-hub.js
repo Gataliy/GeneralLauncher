@@ -16,6 +16,12 @@
   const NEWS_FRESH_MS = 30 * 60 * 1000;                       // старше получаса новости обновляем перед ответом ассистента
   const ASSISTANT_FRESH_MS = 10 * 60 * 1000;                  // старше 10 минут письма и календарь обновляем перед ответом ассистента
   const DEFAULT_FEED = "https://ria.ru/export/rss2/index.xml";
+  // Лента по умолчанию: первая из списка на GitHub (assistant/texts.json, поле feeds); без списка — из кода.
+  // Личную ленту с токеном в адресе сюда не кладём: её задают в настройках.
+  function feedDefault() {
+    const list = window.assistantTexts && window.assistantTexts.feeds;
+    return Array.isArray(list) && list.length ? list[0] : DEFAULT_FEED;
+  }
   const CALENDAR_SYNC_MS = 15 * 60 * 1000;                    // событиям не чаще, чем раз в 15 минут
   const CALENDAR_TICK_MS = 5 * 60 * 1000;                     // проверка раз в 5 минут
   const REQUEST_TIMEOUT_MS = 15000;                           // запрос без ответа дольше этого считается неудачным
@@ -331,7 +337,7 @@
   async function loadNews() {
     if (!execUrl()) return;
     try {
-      const body = await callApi({ action: "getNews", feedUrl: readStored(FEED_KEY, DEFAULT_FEED), newsApiKey: readStored(NEWS_KEY_KEY, "") });
+      const body = await callApi({ action: "getNews", feedUrl: readStored(FEED_KEY, feedDefault()), newsApiKey: readStored(NEWS_KEY_KEY, "") });
       if (Array.isArray(body.news)) setNews(body.news);
     } catch (error) {
       lastError = error.message || "Ошибка";
@@ -368,7 +374,7 @@
     const url = settingsRoot.querySelector(".gh-url").value.trim();
     const key = settingsRoot.querySelector(".gh-secret").value.trim();
     const newsKey = settingsRoot.querySelector(".gh-newsapi").value.trim();
-    const feed = settingsRoot.querySelector(".gh-feed").value.trim() || DEFAULT_FEED;
+    const feed = settingsRoot.querySelector(".gh-feed").value.trim() || feedDefault();
     if (url && !/^https:\/\//.test(url)) {
       setSettingsNote("Адрес должен начинаться с https://");
       return;
@@ -414,7 +420,7 @@
     settingsRoot.querySelector(".gh-url").value = execUrl();
     settingsRoot.querySelector(".gh-secret").value = secret();
     settingsRoot.querySelector(".gh-newsapi").value = readStored(NEWS_KEY_KEY, "");
-    settingsRoot.querySelector(".gh-feed").value = readStored(FEED_KEY, DEFAULT_FEED);
+    settingsRoot.querySelector(".gh-feed").value = readStored(FEED_KEY, feedDefault());
   }
   // Вкладка «Google» окна «Настройки»: поля подключения создаются здесь.
   window.renderGoogleSettings = function renderGoogleSettings(container) {

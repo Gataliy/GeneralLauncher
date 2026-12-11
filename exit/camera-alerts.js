@@ -133,4 +133,69 @@
     if (typeof window.renderCompass === "function") window.renderCompass();
     renderCamera(findNearest(lat, lon));
   };
+
+  // База камер хранится в IndexedDB и проверяется на GitHub раз в сутки.
+  // Файл из сборки (exit/data/cameras.js) остаётся запасным: он грузится раньше этого скрипта.
+  const CAM_DB_NAME = "generic_launcher_cameras_v1";
+  const CAM_STORE = "files";
+  const CAM_KEY = "cameras";
+  const CAM_URL = "https://raw.githubusercontent.com/Gataliy/generallauncher/main/data/cameras.json";
+  const CAM_CHECK_MS = 24 * 60 * 60 * 1000;
+  const CAM_NET_TIMEOUT_MS = 20000;
+  const CAM_MIN_ROWS = 1000;
+
+  function camDbOpen() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(CAM_DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(CAM_STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function camDbRun(mode, action) {
+    const db = await camDbOpen();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(CAM_STORE, mode);
+        const req = action(tx.objectStore(CAM_STORE));
+        tx.oncomplete = () => resolve(req.result);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  }
+
+  // Строка: [широта, долгота, тип, лимит, направление]. Без проверки битый файл
+  // с GitHub затёр бы рабочую базу.
+  function validCameraRows(list) {
+    if (!Array.isArray(list) || list.length < CAM_MIN_ROWS) return false;
+    return list.every(c => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]));
+  }
+
+  async function fetchCameraRows() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CAM_NET_TIMEOUT_MS);
+    try {
+      const response = await fetch(`${CAM_URL}?r=${Date.now()}`, { cache: "no-store", signal: controller.signal });
+      return response.ok ? await response.json() : null;
+    } finally { clearTimeout(timer); }
+  }
+
+  async function refreshCameraDb() {
+    let saved = null;
+    try { saved = await camDbRun("readonly", store => store.get(CAM_KEY)); } catch (error) { saved = null; }
+    const hasSaved = !!saved && validCameraRows(saved.rows);
+    if (hasSaved) window.JCT_CAMERAS = saved.rows;
+    if (hasSaved && Date.now() - saved.checked < CAM_CHECK_MS) return;
+    try {
+      const rows = await fetchCameraRows();
+      if (!validCameraRows(rows)) return;
+      window.JCT_CAMERAS = rows;
+      await camDbRun("readwrite", store => store.put({ rows, checked: Date.now() }, CAM_KEY));
+    } catch (error) {
+      console.warn("База камер не обновилась", error);
+    }
+  }
+  refreshCameraDb();
 })();

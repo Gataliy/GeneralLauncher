@@ -44,6 +44,24 @@
   function fallbackDefaultModel() { return remoteModels().fallback || DEFAULT_FALLBACK_MODEL; }
   function openaiDefaultModel() { return remoteModels().openai || DEFAULT_OPENAI_MODEL; }
   function retiredModels() { return [...new Set([...RETIRED_FALLBACK_MODELS, ...(remoteModels().retired || [])])]; }
+  function backupDefaultModel() { return remoteModels().backup || DEFAULT_BACKUP_MODEL; }
+  // Праздники, которые повторяются каждый год: с GitHub (assistant/texts.json, поле holidays), иначе этот список.
+  const HOLIDAYS_CODE = [{"md":"01-01","name":"Новый год"},{"md":"01-07","name":"Рождество Христово"},{"md":"02-23","name":"День защитника Отечества"},{"md":"03-08","name":"Международный женский день"},{"md":"05-01","name":"Праздник Весны и Труда"},{"md":"05-09","name":"День Победы"},{"md":"06-12","name":"День России"},{"md":"11-04","name":"День народного единства"},{"md":"12-12","name":"День Конституции"}];
+  function holidayList() {
+    const list = window.assistantTexts && window.assistantTexts.holidays;
+    return Array.isArray(list) && list.length ? list : HOLIDAYS_CODE;
+  }
+  function holidayLines(first, last, today) {
+    const years = [...new Set([first.slice(0, 4), last.slice(0, 4)])];
+    const found = [];
+    for (const year of years) {
+      for (const h of holidayList()) {
+        const date = year + "-" + h.md;
+        if (date >= first && date <= last) found.push({ date, name: h.name });
+      }
+    }
+    return found.sort((x, y) => x.date.localeCompare(y.date)).map(h => h.date + " (" + dayLabel(h.date, today) + ") " + h.name);
+  }
   const GIGA_MODEL = "GigaChat-2-Max";
   const GIGA_SCOPE = "GIGACHAT_API_PERS";
   // Схемы ответа для GigaChat (response_format типа json_schema, как в SDK gigachat): reply — текст, action — действие.
@@ -396,7 +414,7 @@
     FOLD_BLOCK("Резервный провайдер", "backup",
       FIELD_ROW("Адрес", "https://…/chat/completions, только https", TEXT_FIELD("assistant-backup-url")) +
       FIELD_ROW("Ключ", "Уходит только на этот адрес", SECRET_FIELD("assistant-backup-key")) +
-      FIELD_ROW("Модель", "По умолчанию " + DEFAULT_BACKUP_MODEL, TEXT_FIELD("assistant-backup-model"))) +
+      FIELD_ROW("Модель", "По умолчанию " + backupDefaultModel(), TEXT_FIELD("assistant-backup-model"))) +
     FOLD_BLOCK("GigaChat", "giga",
       FIELD_ROW("Ключ авторизации", "Запасной, если Groq не ответил. Уходит только на адреса Сбера", SECRET_FIELD("assistant-giga-key"))) +
     FOLD_BLOCK("Yandex Cloud (через функцию)", "yandex",
@@ -541,7 +559,7 @@
     settingsRoot.querySelector(".assistant-fallback").value = readFallback();
     settingsRoot.querySelector(".assistant-backup-url").value = readStored(BACKUP_URL_KEY, DEFAULT_BACKUP_URL);
     settingsRoot.querySelector(".assistant-backup-key").value = readStored(BACKUP_KEY_KEY, "");
-    settingsRoot.querySelector(".assistant-backup-model").value = readStored(BACKUP_MODEL_KEY, DEFAULT_BACKUP_MODEL);
+    settingsRoot.querySelector(".assistant-backup-model").value = readStored(BACKUP_MODEL_KEY, backupDefaultModel());
     settingsRoot.querySelector(".assistant-openai-key").value = readStored(OPENAI_KEY_KEY, "");
     settingsRoot.querySelector(".assistant-openai-model").value = readStored(OPENAI_MODEL_KEY, openaiDefaultModel());
     settingsRoot.querySelector(".assistant-giga-key").value = readStored(GIGA_KEY_KEY, "");
@@ -887,6 +905,7 @@
       const first = addDays(today, -CONTEXT_PAST_DAYS);
       const last = addDays(today, CONTEXT_DAYS - 1);
       const { items, undated } = window.launcherSchedule(first, last);
+      const holidays = holidayLines(first, last, today);
       // Прошлое — самые свежие записи, будущее — ближайшие; так прошлое не вытесняет будущее.
       const past = items.filter(item => item.date < today).slice(-CONTEXT_MAX_PAST_ITEMS);
       const upcomingAll = items.filter(item => item.date >= today);
@@ -902,6 +921,8 @@
       return [
         "Календарь с " + first + " по " + last + " (только чтение; прошлые записи — что было, будущие — что будет):",
         events.length ? events.join("\n") : "событий нет",
+        "Праздники (повторяются каждый год; переносы выходных не учтены, их не придумывайте):",
+        holidays.length ? holidays.join("\n") : "нет",
         "Задачи без срока:",
         tasks.length ? tasks.join("\n") : "нет"
       ].join("\n");
@@ -1269,7 +1290,7 @@
   function readBackup() {
     const url = readStored(BACKUP_URL_KEY, DEFAULT_BACKUP_URL).trim();
     const key = readStored(BACKUP_KEY_KEY, "").trim();
-    const model = readStored(BACKUP_MODEL_KEY, DEFAULT_BACKUP_MODEL).trim();
+    const model = readStored(BACKUP_MODEL_KEY, backupDefaultModel()).trim();
     if (!/^https:\/\/\S+$/i.test(url) || !key || !model) return null;
     return { url, key, model };
   }

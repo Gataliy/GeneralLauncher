@@ -107,8 +107,8 @@
     if (data.models && typeof data.models === "object") {
       const name = value => typeof value === "string" && /^[A-Za-z0-9._\/-]{1,80}$/.test(value.trim()) ? value.trim() : null;
       const retiredList = Array.isArray(data.models.retired) ? data.models.retired.map(name).filter(Boolean).slice(0, 20) : null;
-      const found = { main: name(data.models.main), fallback: name(data.models.fallback), openai: name(data.models.openai), retired: retiredList };
-      if (found.main || found.fallback || found.openai || (retiredList && retiredList.length)) models = found;
+      const found = { main: name(data.models.main), fallback: name(data.models.fallback), openai: name(data.models.openai), backup: name(data.models.backup), retired: retiredList };
+      if (found.main || found.fallback || found.openai || found.backup || (retiredList && retiredList.length)) models = found;
     }
     let content = null;
     if (data.content && typeof data.content === "object") {
@@ -124,8 +124,37 @@
       const found = { jokes: strings(data.content.jokes, 600, 300), tongue: strings(data.content.tongue, 300, 200), poems: strings(data.content.poems, 1200, 100), riddles: riddleList };
       if (found.jokes.length || found.tongue.length || found.poems.length || found.riddles.length) content = found;
     }
-    return funRules || Object.keys(prompts).length || voiceStop || quiz || tutorial || models || content
-      ? { funRules, prompts, voiceStop, quiz, tutorial, models, content } : null;
+    let feeds = null;
+    if (Array.isArray(data.feeds)) {
+      const list = data.feeds
+        .filter(x => typeof x === "string" && /^https:\/\/\S{4,290}$/.test(x.trim()))
+        .map(x => x.trim())
+        .slice(0, 10);
+      if (list.length) feeds = list;
+    }
+    let gameStop = null;
+    if (Array.isArray(data.gameStop)) {
+      const list = data.gameStop
+        .filter(x => typeof x === "string" && /^[а-яёa-z ]{2,30}$/i.test(x.trim()))
+        .map(x => x.trim().toLowerCase())
+        .slice(0, 20);
+      if (list.length) gameStop = list;
+    }
+    let holidays = null;
+    if (Array.isArray(data.holidays)) {
+      const validDay = md => {
+        if (typeof md !== "string" || !/^\d{2}-\d{2}$/.test(md)) return false;
+        const d = new Date("2024-" + md + "T00:00:00Z");
+        return !isNaN(d) && d.toISOString().slice(5, 10) === md;
+      };
+      const list = data.holidays
+        .filter(h => h && validDay(h.md) && typeof h.name === "string" && h.name.trim() && h.name.trim().length <= 60)
+        .map(h => ({ md: h.md, name: h.name.trim() }))
+        .slice(0, 100);
+      if (list.length) holidays = list;
+    }
+    return funRules || Object.keys(prompts).length || voiceStop || quiz || tutorial || models || content || feeds || gameStop || holidays
+      ? { funRules, prompts, voiceStop, quiz, tutorial, models, content, feeds, gameStop, holidays } : null;
   }
 
   // Инструкция с GitHub, если она есть; иначе текст из кода. Общие правила добавляются в конец, как раньше.
@@ -231,7 +260,7 @@
     } catch (e) { /* разберёт обычный путь */ }
     if (COMMAND_RE.test(t)) return null;
     try {
-      if ((bc || quiz) && STOP_RE.test(t)) return endGame();
+      if ((bc || quiz) && gameStopRe().test(t)) return endGame();
       if (bc) {
         const digits = parseNumbers(t);
         if (digits && digits.length) return guess(digits);
@@ -746,6 +775,14 @@
   }
 
   // ---- викторина ----
+
+  // Слова, которыми заканчивают викторину и игру БК: с GitHub (assistant/texts.json, поле gameStop), иначе из кода.
+  function gameStopRe() {
+    const list = window.assistantTexts && window.assistantTexts.gameStop;
+    if (!Array.isArray(list) || !list.length) return STOP_RE;
+    const escaped = list.map(w => w.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"));
+    return new RegExp("(?<![а-яё])(" + escaped.join("|") + ")(?![а-яё])", "i");
+  }
 
   // Вопросы с GitHub, если их хватает (не меньше трёх) и они прошли проверку; иначе список из кода.
   function quizItems() {
