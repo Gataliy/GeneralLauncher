@@ -68,6 +68,7 @@
   const TEXTS_URL = "https://raw.githubusercontent.com/Gataliy/generallauncher/main/assistant/texts.json";
   const PROMPT_KEYS = ["joke", "tongue", "poem", "fact", "riddle", "hint", "explain"];
   const FUN_TASK_KEYS = ["joke", "tongue", "poem", "fact"];
+  const CONTENT_KEYS = { joke: "jokes", tongue: "tongue", poem: "poems" };   // какие списки с GitHub (поле content) берутся для задачи
   let remoteTexts = null;
 
   // Пустое или слишком длинное значение пропускается: остаётся текст из кода.
@@ -109,8 +110,22 @@
       const found = { main: name(data.models.main), fallback: name(data.models.fallback), openai: name(data.models.openai), retired: retiredList };
       if (found.main || found.fallback || found.openai || (retiredList && retiredList.length)) models = found;
     }
-    return funRules || Object.keys(prompts).length || voiceStop || quiz || tutorial || models
-      ? { funRules, prompts, voiceStop, quiz, tutorial, models } : null;
+    let content = null;
+    if (data.content && typeof data.content === "object") {
+      const strings = (value, max, count) => Array.isArray(value)
+        ? value.filter(x => typeof x === "string" && x.trim() && x.trim().length <= max).map(x => x.trim()).slice(0, count)
+        : [];
+      const riddleList = Array.isArray(data.content.riddles)
+        ? data.content.riddles
+          .filter(r => r && typeof r.q === "string" && r.q.trim() && r.q.trim().length <= 200 && typeof r.a === "string" && r.a.trim() && r.a.trim().length <= 20)
+          .map(r => ({ q: r.q.trim(), a: r.a.trim() }))
+          .slice(0, 300)
+        : [];
+      const found = { jokes: strings(data.content.jokes, 600, 300), tongue: strings(data.content.tongue, 300, 200), poems: strings(data.content.poems, 1200, 100), riddles: riddleList };
+      if (found.jokes.length || found.tongue.length || found.poems.length || found.riddles.length) content = found;
+    }
+    return funRules || Object.keys(prompts).length || voiceStop || quiz || tutorial || models || content
+      ? { funRules, prompts, voiceStop, quiz, tutorial, models, content } : null;
   }
 
   // Инструкция с GitHub, если она есть; иначе текст из кода. Общие правила добавляются в конец, как раньше.
@@ -234,7 +249,7 @@
       if (prevFun && prevFun.search && EXPLAIN_RE.test(t)) return funExplain(prevFun);
       if (RIDDLE_RE.test(t)) return riddle(t);
       for (const [index, [rx, fallback, search]] of FUN_TASKS.entries()) {
-        if (rx.test(t)) return funTask(t, assistantPrompt(FUN_TASK_KEYS[index], fallback), search);
+        if (rx.test(t)) return funTask(t, assistantPrompt(FUN_TASK_KEYS[index], fallback), search, FUN_TASK_KEYS[index]);
       }
       if (WEATHER_RE.test(t) || follow) {
         weatherFollowUp = true;
@@ -265,6 +280,14 @@
   }
 
   async function riddle(t) {
+    const pick = pickContent("riddles", null);
+    if (pick) {
+      const previous = riddleAnswer !== null && /ещ[её]|следующ|друг|нов/i.test(t) ? "Прошлый ответ: " + riddleAnswer + ".\n" : "";
+      riddleOffer = false;
+      riddleQuestion = pick.item.q;
+      riddleAnswer = pick.item.a;
+      return previous + pick.item.q;
+    }
     if (!hasText()) return NO_KEY_TEXT;
     const raw = await window.assistantPlain([
       { role: "system", content: assistantPrompt("riddle", RIDDLE_SYSTEM) },
@@ -315,13 +338,42 @@
   }
 
   // Шутка, стишок, скороговорка или факт: запоминаем, чтобы «ещё» и «объясни» знали, о чём речь.
-  async function funTask(t, system, search) {
+  // Списки с GitHub: шутки, скороговорки, стихи и загадки берутся случайно и не повторяются, пока список не кончится.
+  const usedContent = new Map();
+  function contentList(key) {
+    const list = remoteTexts && remoteTexts.content && remoteTexts.content[key];
+    return Array.isArray(list) && list.length ? list : null;
+  }
+  function pickContent(key, avoid) {
+    const list = contentList(key);
+    if (!list) return null;
+    const used = usedContent.get(key) || new Set();
+    let pool = list.map((_, i) => i).filter(i => !used.has(i) && i !== avoid);
+    if (!pool.length) { used.clear(); pool = list.map((_, i) => i).filter(i => i !== avoid); }
+    if (!pool.length) return null;
+    const index = pool[Math.floor(Math.random() * pool.length)];
+    used.add(index);
+    usedContent.set(key, used);
+    return { index, item: list[index] };
+  }
+
+  async function funTask(t, system, search, key) {
+    const listKey = CONTENT_KEYS[key];
+    const pick = listKey ? pickContent(listKey, null) : null;
+    if (pick) {
+      lastFun = { system, search, text: pick.item, listKey, index: pick.index };
+      return pick.item;
+    }
     const reply = await funText(t, system, search);
     if (reply && reply !== NO_KEY_TEXT) lastFun = { system, search, text: reply };
     return reply;
   }
   // «Ещё» — другой такой же текст, не повторяя прошлый.
   async function funMore(prev) {
+    if (prev.listKey) {
+      const pick = pickContent(prev.listKey, prev.index);
+      if (pick) { lastFun = { ...prev, text: pick.item, index: pick.index }; return pick.item; }
+    }
     const note = String(prev.text || "").slice(0, 200);
     const query = prev.search
       ? "Расскажи другой интересный факт, не повторяй: «" + note + "»"
@@ -337,7 +389,7 @@
       { role: "system", content: assistantPrompt("explain", EXPLAIN_SYSTEM) },
       { role: "user", content: "Объясни простыми словами: «" + String(prev.text).slice(0, QUESTION_MAX) + "»" }
     ], FUN_TEMPERATURE);
-    lastFun = { system: prev.system, search: prev.search, text: prev.text };
+    lastFun = { system: prev.system, search: prev.search, text: prev.text, listKey: prev.listKey, index: prev.index };
     return reply.trim() || "Объяснения нет.";
   }
 
