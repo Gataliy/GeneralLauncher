@@ -121,19 +121,26 @@
     const favCards = favorites.map((url, i) => `<div class="look-card fav-card"><span class="look-prev"><img src="${escapeHtml(url)}" alt=""></span><span class="look-name">Обои ${i + 1}</span><button type="button" class="fav-remove" data-remove="${i}">Удалить</button></div>`).join("");
     const source = wallpaperSource();
     const servers = enabledServerIds();
-    const sources = [["online", "Из сети"], ["local", "Свои файлы"], ["black", "Чёрный"]];
+    const sources = [["online", "Из сети"], ["local", "Свои файлы"], ["newyear", "Новый год"], ["dark", "Тёмные"]];
     let details = "";
     if (source === "online") {
+      if (!remoteServers) loadServerList().then(ok => { if (ok) render(); });
       details = `
-        <div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Серверы</span><small>Используются по очереди. Выключенные не запрашиваются</small></span><div class="set-row">${WALLPAPER_SERVER_IDS.map(server => `<button type="button" data-server="${server.id}" class="${servers.includes(server.id) ? "on" : ""}">${server.name}</button>`).join("")}</div></div>
+        <div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Серверы</span><small>Используются по очереди. Выключенные не запрашиваются</small></span><div class="set-row">${serverList().map(server => `<button type="button" data-server="${server.id}" class="${servers.includes(server.id) ? "on" : ""}">${server.name}</button>`).join("")}</div></div>
         <div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Свой сервер</span><small>Адрес картинки, где {w} и {h} заменяются размером экрана. Пусто — не использовать</small></span><div class="set-row set-custom"><input type="url" id="wall-custom" aria-label="Свой сервер картинок" placeholder="https://..." value="${escapeHtml(customServerUrl())}"><button type="button" data-act="custom-save">Сохранить</button></div></div>`;
     } else if (source === "local") {
       const pickedNow = localPickIndex();
       details = localOpen
         ? `<div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Свои картинки</span><small>Нажмите картинку, чтобы поставить её на главный экран. Всего: ${LOCAL_WALLPAPERS.length}</small></span><div class="local-grid">${LOCAL_WALLPAPERS.map((url, i) => `<button type="button" data-pick="${i}" class="local-cell${i === (pickedNow >= 0 ? pickedNow : 0) ? " on" : ""}"><img src="${escapeHtml(url)}" alt=""></button>`).join("")}</div><div class="set-row local-close-row"><button type="button" class="local-close" data-local-close aria-label="Закрыть">×</button></div></div>`
         : `<p class="set-block-note">Нажмите на «Свои файлы» ещё раз, чтобы увидеть все свои обои (${LOCAL_WALLPAPERS.length}).</p>`;
-    } else {
-      details = '<p class="set-block-note">Фон выключен: только чёрный экран.</p>';
+    } else if (WALLPAPER_PACKS[source]) {
+      const pack = WALLPAPER_PACKS[source];
+      const items = packCached(source);
+      const pickedPack = packPickIndex(source, items.length);
+      if (!items.length) loadPackList(source).then(list => { if (list.length) render(); });
+      details = items.length
+        ? `<div class="set-line stack"><span class="set-line-text"><span class="set-line-name">${escapeHtml(sources.find(item => item[0] === source)[1])}</span><small>Картинки с сервера, отдельно от «Своих файлов». Всего: ${items.length}</small></span><div class="local-grid">${items.map((item, i) => `<button type="button" data-pack="${source}" data-pack-index="${i}" class="local-cell${i === (pickedPack >= 0 ? pickedPack : 0) ? " on" : ""}"><img src="${escapeHtml(packUrl(source, item))}" alt=""></button>`).join("")}</div></div>`
+        : `<p class="set-block-note">${pack.label} обоев пока нет. Список загрузится с сервера, когда появится связь.</p>`;
     }
     body.innerHTML = `
       <div class="set-block">
@@ -182,6 +189,11 @@
     if (localClose) localClose.addEventListener("click", () => { localOpen = false; render(); });
     body.querySelectorAll("[data-pick]").forEach(button => button.addEventListener("click", () => {
       try { localStorage.setItem(LOCAL_PICK_KEY, button.dataset.pick); } catch (error) { /* keep going */ }
+      setHeroWallpaper(false);
+      render();
+    }));
+    body.querySelectorAll("[data-pack-index]").forEach(button => button.addEventListener("click", () => {
+      try { localStorage.setItem(WALLPAPER_PACKS[button.dataset.pack].pickKey, button.dataset.packIndex); } catch (error) { /* keep going */ }
       setHeroWallpaper(false);
       render();
     }));

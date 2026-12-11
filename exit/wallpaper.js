@@ -9,7 +9,7 @@ function todayKey() {
   return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
 }
 
-// Where the picture comes from: "online" (servers below), "local" (files listed in LOCAL_WALLPAPERS) or "black".
+// Where the picture comes from: "online" (servers below), "local" (files listed in LOCAL_WALLPAPERS), "newyear" or "dark" (packs in wallpapers/).
 const WALLPAPER_SOURCE_KEY = "generic_launcher_wallpaper_source_v1";
 const WALLPAPER_SERVERS_KEY = "generic_launcher_wallpaper_servers_v1";
 const WALLPAPER_CUSTOM_KEY = "generic_launcher_wallpaper_custom_v1";
@@ -22,8 +22,6 @@ const LOCAL_WALLPAPERS = [
   "images/wallpapers/Woods.jpg",
   "images/wallpapers/abstract-lighthouse-at-sea.jpg",
   "images/wallpapers/autumn-leaves-red-orange.jpg",
-  "images/wallpapers/black-hole-field.jpg",
-  "images/wallpapers/black-hole-illustration.jpg",
   "images/wallpapers/fw-tower.jpg",
   "images/wallpapers/gandalf-balrog-fire.jpg",
   "images/wallpapers/golden-gate-bridge-fog.jpg",
@@ -84,15 +82,70 @@ const WALLPAPER_SERVER_IDS = [
   { id: "placekitten", name: "PlaceKitten", url: (w, h) => `https://placekitten.com/${w}/${h}?image=${Math.floor(Math.random() * 100)}` }
 ];
 
+// Серверы из wallpapers/servers.json на GitHub. Пока файл не открылся, работает список из кода выше.
+const SERVER_LIST_KEY = "generic_launcher_wallpaper_server_list_v1";
+let remoteServers = null;
+
+function serverList() {
+  return remoteServers || WALLPAPER_SERVER_IDS;
+}
+
+function validRemoteServers(data) {
+  const ok = template => typeof template === "string" && /^https?:\/\//i.test(template);
+  return Array.isArray(data)
+    ? data.filter(entry => entry && typeof entry.id === "string" && typeof entry.name === "string"
+      && (ok(entry.template) || (Array.isArray(entry.templates) && entry.templates.length > 0 && entry.templates.every(ok))))
+    : [];
+}
+
+// Адрес сервера из записи файла: {w} и {h} — размер экрана, {r} — метка времени, {n} — случайное число от 0 до 99.
+function serverFromRemote(entry) {
+  return {
+    id: entry.id,
+    name: entry.name,
+    url: (width, height, stamp) => {
+      const templates = Array.isArray(entry.templates) ? entry.templates : [entry.template];
+      const template = templates[Math.floor(Math.random() * templates.length)];
+      return template
+        .replace(/\{w\}/g, String(width)).replace(/\{h\}/g, String(height))
+        .replace(/\{r\}/g, String(stamp)).replace(/\{n\}/g, String(Math.floor(Math.random() * 100)));
+    }
+  };
+}
+
+try {
+  const cached = validRemoteServers(JSON.parse(localStorage.getItem(SERVER_LIST_KEY) || "null"));
+  if (cached.length) remoteServers = cached.map(serverFromRemote);
+} catch (error) { remoteServers = null; }
+
+// Загружает список серверов с GitHub. Возвращает true, если список обновился.
+async function loadServerList() {
+  try {
+    const list = validRemoteServers(await fetchJson(`${WALLPAPER_SERVER}/servers.json?r=${Date.now()}`));
+    if (!list.length) return false;
+    try { localStorage.setItem(SERVER_LIST_KEY, JSON.stringify(list)); } catch (error) { /* keep going */ }
+    remoteServers = list.map(serverFromRemote);
+    return true;
+  } catch (error) {
+    console.warn("Список серверов не загрузился", error);
+    return false;
+  }
+}
+
+const WALLPAPER_SOURCES = ["online", "local", "newyear", "dark"];
+// Старое сохранённое «Чёрный» и любое другое значение открывают «Из сети».
 function wallpaperSource() {
-  try { return localStorage.getItem(WALLPAPER_SOURCE_KEY) || "online"; } catch (error) { return "online"; }
+  try {
+    const value = localStorage.getItem(WALLPAPER_SOURCE_KEY);
+    return WALLPAPER_SOURCES.includes(value) ? value : "online";
+  } catch (error) { return "online"; }
 }
 
 const WALLPAPER_SEEN_KEY = "generic_launcher_wallpaper_seen_v1";
 // Servers added after the first lists were saved. They are switched on once for everyone; the others keep the user's list.
 const LATE_SERVER_IDS = ["unsplash"];
 function enabledServerIds() {
-  const all = WALLPAPER_SERVER_IDS.map(server => server.id);
+  const all = serverList().map(server => server.id);
   let saved = null;
   let seen = null;
   try { saved = JSON.parse(localStorage.getItem(WALLPAPER_SERVERS_KEY)); } catch (error) { saved = null; }
@@ -150,13 +203,68 @@ function wallpaperCandidates() {
     if (!/[?&](r|t|lock)=/i.test(url)) url += (url.includes("?") ? "&" : "?") + "r=" + stamp;
     list.push(url);
   }
-  for (const server of WALLPAPER_SERVER_IDS) {
+  for (const server of serverList()) {
     if (enabled.includes(server.id)) list.push(server.url(width, height, stamp));
   }
   return list;
 }
 
 const LOCAL_PICK_KEY = "generic_launcher_wallpaper_local_pick_v1";
+
+// Пакеты картинок на сервере: папка в репозитории GitHub (wallpapers/<папка>) и список list.json в ней.
+const WALLPAPER_SERVER = "https://raw.githubusercontent.com/Gataliy/generallauncher/main/wallpapers";
+const WALLPAPER_PACKS = {
+  newyear: { folder: "newyear", label: "Новогодних", listKey: "generic_launcher_wallpaper_newyear_list_v1", pickKey: "generic_launcher_wallpaper_newyear_pick_v1" },
+  dark: { folder: "black", label: "Тёмных", listKey: "generic_launcher_wallpaper_dark_list_v1", pickKey: "generic_launcher_wallpaper_dark_pick_v1" }
+};
+
+// Запрос с таймаутом: если GitHub не отвечает, лаунчер не ждёт бесконечно.
+async function fetchJson(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8_000);
+  try {
+    const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function packCached(name) {
+  try {
+    const value = JSON.parse(localStorage.getItem(WALLPAPER_PACKS[name].listKey) || "[]");
+    return Array.isArray(value) ? value : [];
+  } catch (error) { return []; }
+}
+
+// Список с сервера. Если сервер не отвечает, берётся последний сохранённый.
+async function loadPackList(name) {
+  const pack = WALLPAPER_PACKS[name];
+  try {
+    const data = await fetchJson(`${WALLPAPER_SERVER}/${pack.folder}/list.json?r=${Date.now()}`);
+    const items = Array.isArray(data) ? data.filter(item => item && typeof item.file === "string") : [];
+    try { localStorage.setItem(pack.listKey, JSON.stringify(items)); } catch (error) { /* keep going */ }
+    return items;
+  } catch (error) {
+    console.warn("Список обоев не загрузился: " + pack.folder, error);
+    return packCached(name);
+  }
+}
+
+function packUrl(name, item) {
+  return `${WALLPAPER_SERVER}/${WALLPAPER_PACKS[name].folder}/${encodeURIComponent(item.file)}`;
+}
+
+// Картинка, которую выбрали в настройках; -1, если выбора нет.
+function packPickIndex(name, count) {
+  try {
+    const raw = localStorage.getItem(WALLPAPER_PACKS[name].pickKey);
+    if (raw === null) return -1;
+    const value = Number(raw);
+    return Number.isInteger(value) && value >= 0 && value < count ? value : -1;
+  } catch (error) { return -1; }
+}
 
 function localPickIndex() {
   try {
@@ -176,8 +284,24 @@ function localWallpaperFor(force) {
 
 async function setHeroWallpaper(force = false) {
   const source = wallpaperSource();
-  if (source === "black") {
-    applyWallpaperUrl("");
+  if (source === "online") loadServerList();
+  if (WALLPAPER_PACKS[source]) {
+    const pack = WALLPAPER_PACKS[source];
+    const items = await loadPackList(source);
+    if (!items.length) {
+      wallpaperNotice(`${pack.label} обоев пока нет. Список на сервере пуст или не открылся`);
+      return;
+    }
+    const picked = packPickIndex(source, items.length);
+    const index = !force && picked >= 0 ? picked : force ? Math.floor(Math.random() * items.length) : new Date().getDate() % items.length;
+    const url = packUrl(source, items[index]);
+    try { await loadImage(url); } catch (error) {
+      wallpaperNotice("Картинка с сервера не загрузилась, оставлен прежний фон");
+      return;
+    }
+    applyWallpaperUrl(url);
+    try { localStorage.setItem(WALLPAPER_URL_KEY, url); } catch (error) { /* keep going */ }
+    if (force) showToast("Фон обновлён", 2000);
     return;
   }
   if (source === "local") {
