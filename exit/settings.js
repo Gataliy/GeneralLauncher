@@ -121,7 +121,9 @@
     const favCards = favorites.map((url, i) => `<div class="look-card fav-card"><span class="look-prev"><img src="${escapeHtml(url)}" alt=""></span><span class="look-name">Обои ${i + 1}</span><button type="button" class="fav-remove" data-remove="${i}">Удалить</button></div>`).join("");
     const source = wallpaperSource();
     const servers = enabledServerIds();
-    const ownKinds = [["local", "Встроенные"], ["newyear", "Новый год"], ["dark", "Тёмные"]];
+    const wallNames = wallpaperNames();
+    if (!remoteNames) loadNames().then(ok => { if (ok) render(); });
+    const ownKinds = [["local", wallNames.sets.local], ["newyear", wallNames.sets.newyear], ["dark", wallNames.sets.dark]];
     const isOwn = ownKinds.some(([v]) => v === source);
     let details = "";
     if (source === "online") {
@@ -133,20 +135,19 @@
       const pickedNow = localPickIndex();
       details = localOpen
         ? `<div class="set-line stack"><span class="set-line-text"><span class="set-line-name">Встроенные картинки</span><small>Нажмите картинку, чтобы поставить её на главный экран. Всего: ${LOCAL_WALLPAPERS.length}</small></span><div class="local-grid">${LOCAL_WALLPAPERS.map((url, i) => `<button type="button" data-pick="${i}" class="local-cell${i === (pickedNow >= 0 ? pickedNow : 0) ? " on" : ""}"><img src="${escapeHtml(url)}" alt=""></button>`).join("")}</div><div class="set-row local-close-row"><button type="button" class="local-close" data-local-close aria-label="Закрыть">×</button></div></div>`
-        : `<p class="set-block-note">Нажмите на «Встроенные» ещё раз, чтобы увидеть все встроенные обои (${LOCAL_WALLPAPERS.length}).</p>`;
+        : `<p class="set-block-note">Нажмите на «${escapeHtml(wallNames.sets.local)}» ещё раз, чтобы увидеть все встроенные обои (${LOCAL_WALLPAPERS.length}).</p>`;
     } else if (WALLPAPER_PACKS[source]) {
-      const pack = WALLPAPER_PACKS[source];
       const items = packCached(source);
       const pickedPack = packPickIndex(source, items.length);
       if (!items.length) loadPackList(source).then(list => { if (list.length) render(); });
       details = items.length
         ? `<div class="set-line stack"><span class="set-line-text"><span class="set-line-name">${escapeHtml(ownKinds.find(item => item[0] === source)[1])}</span><small>Картинки с сервера, отдельно от встроенных. Всего: ${items.length}</small></span><div class="local-grid">${items.map((item, i) => `<button type="button" data-pack="${source}" data-pack-index="${i}" class="local-cell${i === (pickedPack >= 0 ? pickedPack : 0) ? " on" : ""}"><img src="${escapeHtml(packUrl(source, item))}" alt=""></button>`).join("")}</div></div>`
-        : `<p class="set-block-note">${pack.label} обоев пока нет. Список загрузится с сервера, когда появится связь.</p>`;
+        : `<p class="set-block-note">В наборе «${escapeHtml(wallNames.sets[source])}» пока нет обоев. Список загрузится с сервера, когда появится связь.</p>`;
     }
     body.innerHTML = `
       <div class="set-block">
         <h4 class="set-block-title">Фон</h4>
-        <div class="set-line stack"><div class="set-subtabs">${[["online", "Из сети"], ["own", "Свои"]].map(([v, t]) => `<button type="button" data-source="${v}" class="${(v === "own" ? isOwn : source === v) ? "active" : ""}" aria-pressed="${v === "own" ? isOwn : source === v}">${t}</button>`).join("")}</div>${isOwn ? `<div class="set-subtabs">${ownKinds.map(([v, t]) => `<button type="button" data-source="${v}" class="${source === v ? "active" : ""}" aria-pressed="${source === v}">${t}</button>`).join("")}</div>` : ""}</div>
+        <div class="set-line stack"><div class="set-subtabs">${[["online", "Из сети"], ["own", wallNames.own]].map(([v, t]) => `<button type="button" data-source="${v}" class="${(v === "own" ? isOwn : source === v) ? "active" : ""}" aria-pressed="${v === "own" ? isOwn : source === v}">${t}</button>`).join("")}</div>${isOwn ? `<div class="set-subtabs">${ownKinds.map(([v, t]) => `<button type="button" data-source="${v}" class="${source === v ? "active" : ""}" aria-pressed="${source === v}">${t}</button>`).join("")}</div>` : ""}</div>
         ${details}
       </div>
       <div class="set-block">

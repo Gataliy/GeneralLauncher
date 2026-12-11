@@ -88,6 +88,47 @@ async function loadServerList() {
   }
 }
 
+// Названия вкладки «Свои» и наборов: wallpapers/names.json на GitHub. Если файл не открылся, берутся названия из кода.
+const NAMES_KEY = "generic_launcher_wallpaper_names_v1";
+const WALLPAPER_NAMES_DEFAULT = { own: "Свои", sets: { local: "Встроенные", newyear: "Новый год", dark: "Тёмные" } };
+let remoteNames = null;
+
+// Пустое название или длиннее 24 символов не берётся: остаётся название из кода.
+function validNames(data) {
+  if (!data || typeof data !== "object") return null;
+  const text = value => typeof value === "string" && value.trim() && value.trim().length <= 24 ? value.trim() : null;
+  const sets = data.sets && typeof data.sets === "object" ? data.sets : {};
+  const own = text(data.own);
+  const setNames = Object.keys(WALLPAPER_NAMES_DEFAULT.sets).map(key => [key, text(sets[key])]);
+  if (!own && setNames.every(([, value]) => !value)) return null;
+  return {
+    own: own || WALLPAPER_NAMES_DEFAULT.own,
+    sets: Object.fromEntries(setNames.map(([key, value]) => [key, value || WALLPAPER_NAMES_DEFAULT.sets[key]]))
+  };
+}
+
+function wallpaperNames() {
+  return remoteNames || WALLPAPER_NAMES_DEFAULT;
+}
+
+try {
+  remoteNames = validNames(JSON.parse(localStorage.getItem(NAMES_KEY) || "null"));
+} catch (error) { remoteNames = null; }
+
+// Загружает названия с GitHub. Возвращает true, если названия обновились.
+async function loadNames() {
+  try {
+    const names = validNames(await fetchJson(`${WALLPAPER_SERVER}/names.json?r=${Date.now()}`));
+    if (!names) return false;
+    try { localStorage.setItem(NAMES_KEY, JSON.stringify(names)); } catch (error) { /* keep going */ }
+    remoteNames = names;
+    return true;
+  } catch (error) {
+    console.warn("Названия не загрузились", error);
+    return false;
+  }
+}
+
 const WALLPAPER_SOURCES = ["online", "local", "newyear", "dark"];
 // Старое сохранённое «Чёрный» и любое другое значение открывают «Из сети».
 function wallpaperSource() {
@@ -170,8 +211,8 @@ const LOCAL_PICK_KEY = "generic_launcher_wallpaper_local_pick_v1";
 // Пакеты картинок на сервере: папка в репозитории GitHub (wallpapers/<папка>) и список list.json в ней.
 const WALLPAPER_SERVER = "https://raw.githubusercontent.com/Gataliy/generallauncher/main/wallpapers";
 const WALLPAPER_PACKS = {
-  newyear: { folder: "newyear", label: "Новогодних", listKey: "generic_launcher_wallpaper_newyear_list_v1", pickKey: "generic_launcher_wallpaper_newyear_pick_v1" },
-  dark: { folder: "black", label: "Тёмных", listKey: "generic_launcher_wallpaper_dark_list_v1", pickKey: "generic_launcher_wallpaper_dark_pick_v1" }
+  newyear: { folder: "newyear", listKey: "generic_launcher_wallpaper_newyear_list_v1", pickKey: "generic_launcher_wallpaper_newyear_pick_v1" },
+  dark: { folder: "black", listKey: "generic_launcher_wallpaper_dark_list_v1", pickKey: "generic_launcher_wallpaper_dark_pick_v1" }
 };
 
 // Запрос с таймаутом: если GitHub не отвечает, лаунчер не ждёт бесконечно.
@@ -240,15 +281,15 @@ function localWallpaperFor(force) {
 
 async function setHeroWallpaper(force = false) {
   const source = wallpaperSource();
+  loadNames();
   if (source === "online") {
     if (serverList().length) loadServerList();
     else await loadServerList();
   }
   if (WALLPAPER_PACKS[source]) {
-    const pack = WALLPAPER_PACKS[source];
     const items = await loadPackList(source);
     if (!items.length) {
-      wallpaperNotice(`${pack.label} обоев пока нет. Список на сервере пуст или не открылся`);
+      wallpaperNotice(`В наборе «${wallpaperNames().sets[source]}» пока нет обоев. Список на сервере пуст или не открылся`);
       return;
     }
     const picked = packPickIndex(source, items.length);
@@ -267,7 +308,7 @@ async function setHeroWallpaper(force = false) {
     const path = localWallpaperFor(force);
     if (!path) {
       applyWallpaperUrl("");
-      wallpaperNotice("Встроенных обоев пока нет. Добавьте файлы в список LOCAL_WALLPAPERS в wallpaper.js");
+      wallpaperNotice(`В наборе «${wallpaperNames().sets.local}» пока нет обоев. Добавьте файлы в список LOCAL_WALLPAPERS в wallpaper.js`);
       return;
     }
     applyWallpaperUrl(path);
