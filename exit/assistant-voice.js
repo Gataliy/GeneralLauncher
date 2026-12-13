@@ -75,13 +75,165 @@
     return list.includes(phrase);
   }
 
+  // --- filler-begin ---
+  // Слова-паразиты в расшифровке: «э-э», «хмм», «ну», «типа», «короче». Перенесено из govorun-lite
+  // (FillerFilter.kt), лицензия MIT, Copyright (c) 2026 Dmitry Kiselev. Сомнительное слово оставляем:
+  // лишний паразит не страшен, потерянное настоящее слово меняет смысл.
+  const FILLER_W = "а-яёА-ЯЁa-zA-Z0-9";
+  const FILLER_BEFORE = "(?<![" + FILLER_W + "-])";
+  const FILLER_AFTER = "(?![" + FILLER_W + "]|-[" + FILLER_W + "])";
+  const FILLER_SENTENCE_END = ".!?…\n";
+  const FILLER_MAX_PASSES = 64;
+  const FILLER_KAK_BY_KEEP = new RegExp("^(?:ты|вы|он|она|оно|они|мы|я|мне|нам|вам|тебе|ему|ей|им|это|то|ни|не|чего|бы)(?![" + FILLER_W + "])", "i");
+  function fillerRule(re, kind, ok) {
+    return { source: FILLER_BEFORE + "(?:" + re + ")" + FILLER_AFTER, kind, ok: ok || (() => true) };
+  }
+  const FILLER_RULES = [
+    fillerRule("э+(?:-+э+)*(?:-?м+)?", "H"),
+    fillerRule("м{2,}(?:-+м+)*|м(?:-+м+)+", "H"),
+    fillerRule("х+м+(?:-+м+)*", "H"),
+    fillerRule("а(?:-+а+)+|а{2,}", "H"),
+    fillerRule("ы+(?:-+ы+)*", "H"),
+    fillerRule("uh+|uhm+|um+|erm+|hmm+", "H"),
+    fillerRule("типа того", "W", c => c.leftBound),
+    fillerRule("короче говоря", "W", c => c.leftBound && c.right !== "NONE"),
+    fillerRule("собственно говоря", "W", c => c.leftBound && c.right !== "NONE"),
+    fillerRule("в общем(?:-то)?", "W", c => c.leftBound && c.right === "COMMA"),
+    fillerRule("так сказать", "W", c => c.leftBound && c.right !== "NONE"),
+    fillerRule("это самое", "W", c => c.leftBound && c.right === "COMMA"),
+    fillerRule("как[- ]бы", "W", c => !c.sentenceStart && ((c.afterComma && c.right === "COMMA") || !FILLER_KAK_BY_KEEP.test(c.rest))),
+    fillerRule("ну(?:-?у+)*", "W", c => c.leftBound),
+    fillerRule("типа", "W", c => c.leftBound),
+    fillerRule("короче", "W", c => c.leftBound && c.right !== "NONE"),
+    fillerRule("собственно", "W", c => c.leftBound && c.right === "COMMA"),
+    fillerRule("вот", "W", c => c.leftBound && c.right !== "NONE"),
+  ];
+  function fillerUpper(c) { return c !== undefined && c !== c.toLowerCase(); }
+  function fillerLower(c) { return c !== undefined && c !== c.toUpperCase(); }
+  function fillerCapitalise(s) { return s.length > 0 && fillerLower(s[0]) ? s[0].toUpperCase() + s.slice(1) : s; }
+  function fillerSkipSpaces(text, from) {
+    let i = from;
+    while (i < text.length && (text[i] === " " || text[i] === "\t")) i++;
+    return i;
+  }
+  function fillerSkipSpacesBack(text, from) {
+    let i = from;
+    while (i > 0 && (text[i - 1] === " " || text[i - 1] === "\t")) i--;
+    return i;
+  }
+  function fillerPunctEnd(text, end) {
+    const c = text[end];
+    if (c === undefined) return end;
+    if (c === "," || c === ";") return end + 1;
+    let i = end;
+    while (i < text.length && ".!?…".includes(text[i])) i++;
+    return i;
+  }
+  function fillerRightPunct(text, end, punctEnd, nextIdx) {
+    if (punctEnd === end) return "NONE";
+    const punct = text.slice(end, punctEnd);
+    if (punct === "," || punct === ";") return "COMMA";
+    const isEllipsis = punct === "…" || (/^\.+$/.test(punct) && punct.length >= 2);
+    // «я, хмм... не знаю»: многоточие перед строчной буквой — пауза внутри фразы.
+    if (isEllipsis && fillerLower(text[nextIdx])) return "COMMA";
+    return "TERMINAL";
+  }
+  function fillerContext(text, start, end) {
+    const wsStart = fillerSkipSpacesBack(text, start);
+    const prev = wsStart > 0 ? text[wsStart - 1] : undefined;
+    const punctEnd = fillerPunctEnd(text, end);
+    const nextIdx = fillerSkipSpaces(text, punctEnd);
+    const sentenceStart = prev === undefined || FILLER_SENTENCE_END.includes(prev);
+    const afterComma = prev === "," || prev === ";";
+    return {
+      sentenceStart,
+      afterComma,
+      leftBound: sentenceStart || afterComma,
+      right: fillerRightPunct(text, end, punctEnd, nextIdx),
+      rest: text.slice(nextIdx),
+    };
+  }
+  function fillerRemovable(text, start, end, rule) {
+    const ctx = fillerContext(text, start, end);
+    // «Ну?», «Вот!»: слово-паразит отдельным предложением несёт интонацию, оставляем.
+    if (rule.kind === "W" && ctx.sentenceStart && ctx.right === "TERMINAL") return false;
+    return rule.ok(ctx);
+  }
+  function fillerRemove(text, start, end, kind) {
+    const ctx = fillerContext(text, start, end);
+    const wsStart = fillerSkipSpacesBack(text, start);
+    const punctEnd = fillerPunctEnd(text, end);
+    const nextIdx = fillerSkipSpaces(text, punctEnd);
+    if (ctx.sentenceStart) {
+      const tail = text.slice(nextIdx);
+      return text.slice(0, start) + (fillerUpper(text[start]) ? fillerCapitalise(tail) : tail);
+    }
+    if (ctx.afterComma) {
+      if (ctx.right === "COMMA") {
+        return kind === "W"
+          ? text.slice(0, wsStart - 1) + text.slice(punctEnd)
+          : text.slice(0, wsStart) + text.slice(punctEnd);
+      }
+      if (ctx.right === "NONE") return text.slice(0, start) + text.slice(nextIdx);
+      return text.slice(0, wsStart - 1) + text.slice(end);
+    }
+    if (wsStart < start) return text.slice(0, wsStart) + text.slice(end);
+    return text.slice(0, start) + text.slice(nextIdx);
+  }
+  // Убирает самое раннее слово-паразит; null, если такого нет.
+  function fillerRemoveFirst(text) {
+    let best = null;
+    for (const rule of FILLER_RULES) {
+      const re = new RegExp(rule.source, "gi");
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        if (m[0].length === 0) { re.lastIndex++; continue; }
+        const start = m.index;
+        const end = m.index + m[0].length;
+        if (best && start >= best.start) break;
+        if (fillerRemovable(text, start, end, rule)) {
+          best = { start, end, rule };
+          break;
+        }
+      }
+    }
+    if (!best) return null;
+    return fillerRemove(text, best.start, best.end, best.rule.kind);
+  }
+  function fillerTidy(input) {
+    const t = input
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/[ \t]+([,.!?…;:])/g, "$1")
+      .replace(/([,;])[ \t]*[,;]/g, "$1")
+      .replace(/([.!?…])[ \t]*[,;]/g, "$1")
+      .replace(/^[\s,;:]+/, "")
+      .replace(/[ \t]*[,;:]+[ \t]*$/, "")
+      .trim();
+    // Заглавная буква переходит к следующему слову, если начало было с паразита: «Ну, это пример» → «Это пример».
+    return fillerUpper(input.trimStart()[0]) ? fillerCapitalise(t) : t;
+  }
+  function fillerClean(input) {
+    const text = String(input);
+    if (text.trim() === "") return text;
+    let current = text;
+    let passes = 0;
+    while (passes < FILLER_MAX_PASSES) {
+      const next = fillerRemoveFirst(current);
+      if (next === null) break;
+      current = next;
+      passes++;
+    }
+    return passes > 0 ? fillerTidy(current) : text;
+  }
+  // --- filler-end ---
+
   function onEvent(event) {
     switch (event.type) {
       case "input_audio_buffer.speech_started":
         note("Слушаю…");
         break;
       case "conversation.item.input_audio_transcription.completed": {
-        const text = String(event.transcript || "").trim();
+        const text = fillerClean(String(event.transcript || "").trim());
         if (!text) return;
         if (isStopPhrase(text)) {
           stop();
