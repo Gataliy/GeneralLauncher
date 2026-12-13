@@ -296,3 +296,10 @@ function nextMemoryCommand(id) {
   catch (error) { console.warn("Состояние переключателя не сохранено", error); }
   return next;
 }
+
+// Короткие уведомления лаунчера: тексты с GitHub (assistant/texts.json, поле notices) или встроенные.
+window.noticeText = function noticeText(key, fallback) {
+  const list = window.assistantTexts && window.assistantTexts.notices;
+  const text = list && typeof list[key] === "string" ? list[key] : "";
+  return text || fallback;
+};

@@ -376,7 +376,7 @@
     const newsKey = settingsRoot.querySelector(".gh-newsapi").value.trim();
     const feed = settingsRoot.querySelector(".gh-feed").value.trim() || feedDefault();
     if (url && !/^https:\/\//.test(url)) {
-      setSettingsNote("Адрес должен начинаться с https://");
+      setSettingsNote(noticeText("google_url_https", "Адрес должен начинаться с https://"));
       return;
     }
     writeStored(URL_KEY, url);
@@ -391,10 +391,10 @@
       writeStored(NEWS_CACHE_KEY, "");
       writeStored(EVENTS_KEY, "");
       window.dispatchEvent(new Event("google-calendar-updated"));
-      setSettingsNote("Подключение сброшено.");
+      setSettingsNote(noticeText("google_reset", "Подключение сброшено."));
       return;
     }
-    setSettingsNote("Сохранено. Проверяем связь с Google…");
+    setSettingsNote(noticeText("google_checking", "Сохранено. Проверяем связь с Google…"));
     run({}).then(async ok => {
       if (ok) await loadNews();
       setSettingsNote(ok ? "Сохранено. Google ответил." : "Сохранено, но Google не ответил: " + lastError);

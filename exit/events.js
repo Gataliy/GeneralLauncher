@@ -39,13 +39,40 @@ window.JctInsets = function (left, top, right, bottom) {
   root.setProperty("--safe-bottom", `${Math.max(0, Number(bottom) || 0)}px`);
 };
 
+// Обычные уведомления стопкой: до трёх, новое внизу, старые сдвигаются вверх и тускнеют. Карточка (showToastCard) отдельно, как была.
+const TOAST_STACK_MAX = 3;
+function toastStack() {
+  let stack = document.getElementById("toast-stack");
+  if (!stack) {
+    stack = document.createElement("div");
+    stack.id = "toast-stack";
+    stack.setAttribute("role", "status");
+    stack.setAttribute("aria-live", "polite");
+    document.getElementById("toast").insertAdjacentElement("afterend", stack);
+  }
+  return stack;
+}
+function refreshToastStack(stack) {
+  const items = [...stack.children];
+  items.forEach((el, i) => {
+    const depth = items.length - 1 - i;
+    el.classList.toggle("older", depth >= 1);
+    el.classList.toggle("deep", depth >= 2);
+  });
+}
 function showToast(message, duration = 1900) {
-  const toast = document.getElementById("toast");
-  toast.classList.remove("toast-card");
-  toast.textContent = message;
-  toast.classList.add("visible");
-  clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => toast.classList.remove("visible"), duration);
+  const stack = toastStack();
+  const item = document.createElement("div");
+  item.className = "toast-item";
+  item.textContent = message;
+  stack.appendChild(item);
+  while (stack.children.length > TOAST_STACK_MAX) stack.firstElementChild.remove();
+  refreshToastStack(stack);
+  requestAnimationFrame(() => item.classList.add("visible"));
+  setTimeout(() => {
+    item.classList.remove("visible");
+    setTimeout(() => { item.remove(); refreshToastStack(stack); }, 220);
+  }, duration);
 }
 
 // Toast with a state tone (warning or error): a pill with an icon, and with a description it opens into a card.
@@ -142,7 +169,7 @@ function applyTheme(data) {
   if (manualTheme()) return;
   const changed = document.documentElement.dataset.theme !== mode;
   document.documentElement.dataset.theme = mode;
-  if (changed) showToast(mode === "light" ? "Светлая тема" : "Тёмная тема");
+  if (changed) showToast(mode === "light" ? noticeText("theme_light", "Светлая тема") : noticeText("theme_dark", "Тёмная тема"));
 }
 try {
   const manual = manualTheme();

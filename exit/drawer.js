@@ -43,7 +43,7 @@ function launchApp(packageName, element) {
     state.uiRequests[requestId] = { type: "app" };
     if (!bridge.runAppAsync(requestId, packageName)) {
       delete state.uiRequests[requestId];
-      showToast("Приложение временно недоступно");
+      showToast(noticeText("app_unavailable", "Приложение временно недоступно"));
     }
   } else setTimeout(() => bridge.runApp(packageName), 0);
 }

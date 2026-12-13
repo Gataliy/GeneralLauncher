@@ -541,7 +541,7 @@ function executeSlot(index) {
       state.uiRequests[requestId] = { type: "app" };
       if (!bridge.runAppAsync(requestId, slot.packageName)) {
         delete state.uiRequests[requestId];
-        showToast("Приложение временно недоступно");
+        showToast(noticeText("app_unavailable", "Приложение временно недоступно"));
       }
     } else setTimeout(() => bridge.runApp(slot.packageName), 0);
   } else if (slot.type === "split") {
@@ -551,7 +551,7 @@ function executeSlot(index) {
       state.uiRequests[requestId] = { type: "split" };
       if (!bridge.runSavedSplitAsync(requestId, slot.raw)) {
         delete state.uiRequests[requestId];
-        showToast("Комбинация временно недоступна");
+        showToast(noticeText("combo_unavailable", "Комбинация временно недоступна"));
       }
     } else setTimeout(() => bridge.runSavedSplit(slot.raw), 0);
   } else if (slot.type === "action") {
@@ -584,7 +584,7 @@ function trunkOpenWouldRun(command) {
 }
 function runCommand(command, label, element, hold = false) {
   if (trunkOpenWouldRun(command) && typeof state.speedKmh === "number" && state.speedKmh > TRUNK_MOVING_KMH) {
-    showToast("Багажник открывается только на стоянке");
+    showToast(noticeText("trunk_parked_only", "Багажник открывается только на стоянке"));
     return;
   }
   showCarAnimation(command);
@@ -656,7 +656,7 @@ function enterSlotOrder() {
   slotOrderMode = true;
   document.body.classList.add("slots-order");
   if (slotDoneButton) slotDoneButton.hidden = false;
-  showToast("Перетащи слот · нажми, чтобы выбрать действие", 3000);
+  showToast(noticeText("slot_hint", "Перетащи слот · нажми, чтобы выбрать действие"), 3000);
 }
 
 function exitSlotOrder() {

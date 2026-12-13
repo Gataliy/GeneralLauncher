@@ -80,7 +80,7 @@ async function openForecastSheet() {
   }
   const location = state.weatherLocation;
   if (!location) {
-    showToast("Ожидаю GPS от Android");
+    showToast(noticeText("gps_wait", "Ожидаю GPS от Android"));
     return;
   }
   note.textContent = "Загружаю прогноз…";

@@ -296,12 +296,12 @@ async function setHeroWallpaper(force = false) {
     const index = !force && picked >= 0 ? picked : force ? Math.floor(Math.random() * items.length) : new Date().getDate() % items.length;
     const url = packUrl(source, items[index]);
     try { await loadImage(url); } catch (error) {
-      wallpaperNotice("Картинка с сервера не загрузилась, оставлен прежний фон");
+      wallpaperNotice(noticeText("wallpaper_image_failed", "Картинка с сервера не загрузилась, оставлен прежний фон"));
       return;
     }
     applyWallpaperUrl(url);
     try { localStorage.setItem(WALLPAPER_URL_KEY, url); } catch (error) { /* keep going */ }
-    if (force) showToast("Фон обновлён", 2000);
+    if (force) showToast(noticeText("wallpaper_updated", "Фон обновлён"), 2000);
     return;
   }
   if (source === "local") {
@@ -313,7 +313,7 @@ async function setHeroWallpaper(force = false) {
     }
     applyWallpaperUrl(path);
     try { localStorage.setItem(WALLPAPER_URL_KEY, path); } catch (error) { /* keep going */ }
-    if (force) showToast("Фон обновлён", 2000);
+    if (force) showToast(noticeText("wallpaper_updated", "Фон обновлён"), 2000);
     return;
   }
 
@@ -331,12 +331,12 @@ async function setHeroWallpaper(force = false) {
 
   if (!serverList().length) {
     if (!saved && LOCAL_WALLPAPERS.length) applyWallpaperUrl(localWallpaperFor(false));
-    wallpaperNotice("Список серверов не загрузился: нужна связь с GitHub");
+    wallpaperNotice(noticeText("wallpaper_servers_failed", "Список серверов не загрузился: нужна связь с GitHub"));
     return;
   }
   const candidates = wallpaperCandidates();
   if (!candidates.length) {
-    wallpaperNotice("Не выбран ни один сервер обоев. Включите его в настройках");
+    wallpaperNotice(noticeText("wallpaper_no_server", "Не выбран ни один сервер обоев. Включите его в настройках"));
     return;
   }
   // Nothing saved yet: the built-in picture shows at once, and an online one replaces it when it loads.
@@ -350,7 +350,7 @@ async function setHeroWallpaper(force = false) {
         localStorage.setItem(WALLPAPER_URL_KEY, url);
         localStorage.setItem(WALLPAPER_DAY_KEY, todayKey());
       } catch (error) { console.warn("Фон не сохранён", error); }
-      if (force) showToast("Фон обновлён", 3000);
+      if (force) showToast(noticeText("wallpaper_updated", "Фон обновлён"), 3000);
       return;
     } catch (error) {
       errors.push(error.message);
@@ -360,10 +360,10 @@ async function setHeroWallpaper(force = false) {
   // No online picture: the built-in gallery is used, so the expanded player still has a wallpaper.
   if (LOCAL_WALLPAPERS.length) {
     applyWallpaperUrl(localWallpaperFor(false));
-    wallpaperNotice("Онлайн-обои не загрузились, показан фон из сборки");
+    wallpaperNotice(noticeText("wallpaper_online_failed", "Онлайн-обои не загрузились, показан фон из сборки"));
     return;
   }
-  if (saved) wallpaperNotice("Не удалось загрузить новый фон, оставлен прежний");
+  if (saved) wallpaperNotice(noticeText("wallpaper_keep_old", "Не удалось загрузить новый фон, оставлен прежний"));
   else wallpaperNotice("Фон не загрузился: " + errors.join(", "));
 }
 
@@ -416,12 +416,12 @@ function wallpaperTap() {
     clearTimeout(timer);
     timer = setTimeout(() => {
       const url = currentWallpaperUrl();
-      if (!url) { wallpaperNotice("Обои ещё не загружены"); return; }
+      if (!url) { wallpaperNotice(noticeText("wallpapers_not_loaded", "Обои ещё не загружены")); return; }
       const list = loadWallpaperFavorites().filter(item => item !== url);
       list.unshift(url);
       saveWallpaperFavorites(list.slice(0, WALLPAPER_FAVORITES_MAX));
       saved = true;
-      showToast("Обои сохранены в избранное");
+      showToast(noticeText("wallpaper_saved", "Обои сохранены в избранное"));
     }, 800);
   });
   ["pointerup", "pointercancel", "pointerleave"].forEach(type => dashboard.addEventListener(type, () => clearTimeout(timer)));

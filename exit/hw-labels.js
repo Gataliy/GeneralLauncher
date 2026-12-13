@@ -61,7 +61,7 @@ document.addEventListener("click", event => {
   const navLabel = event.target.closest && event.target.closest(".hw-nav");
   if (navLabel && !document.body.classList.contains("hw-edit")) {
     if (bridge.has("runApp")) bridge.runApp(NAV_APP_PACKAGE);
-    else showToast("Навигатор недоступен");
+    else showToast(noticeText("navigator_unavailable", "Навигатор недоступен"));
     return;
   }
   const stateLabel = event.target.closest && event.target.closest(".hw-state > .hw-eb");

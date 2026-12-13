@@ -15,7 +15,7 @@ function applyWeather(raw, persist = true) {
   const widget = document.getElementById("weather-widget");
   widget.classList.remove("loading");
   if (data.error) {
-    if (data.error !== "location_unavailable") showToast("Погода временно недоступна");
+    if (data.error !== "location_unavailable") showToast(noticeText("weather_unavailable", "Погода временно недоступна"));
     return false;
   }
   // The car's own 10-day forecast (getWeather / weather event). Kept in memory and in the saved weather.
@@ -79,9 +79,9 @@ async function refreshOnlineWeather(manual = false) {
       city: "Томск",
       condition: onlineWeatherCondition(current.weather_code)
     }));
-    if (manual) showToast("Погода обновлена");
+    if (manual) showToast(noticeText("weather_updated", "Погода обновлена"));
   } catch (error) {
-    if (manual) showToast("Погода временно недоступна");
+    if (manual) showToast(noticeText("weather_unavailable", "Погода временно недоступна"));
   } finally {
     onlineWeatherBusy = false;
     widget.classList.remove("loading");
@@ -98,9 +98,9 @@ function refreshWeather(manual = false) {
   const result = bridge.refreshWeather(state.weatherLocation.lat, state.weatherLocation.lon);
   if (result?.error) {
     widget.classList.remove("loading");
-    if (manual) showToast(result.error === "location_unavailable" ? "Ожидаю координаты автомобиля" : "Погода временно недоступна");
+    if (manual) showToast(result.error === "location_unavailable" ? "Ожидаю координаты автомобиля" : noticeText("weather_unavailable", "Погода временно недоступна"));
   } else if (manual) {
-    showToast("Обновляю погоду");
+    showToast(noticeText("weather_updating", "Обновляю погоду"));
   }
   if (result?.status === "requested") state.lastWeatherRequestAt = Date.now();
   setTimeout(() => widget.classList.remove("loading"), 20_000);

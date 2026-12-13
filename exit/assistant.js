@@ -286,6 +286,19 @@
   @keyframes assistant-entry-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .assistant-entry.fresh { animation: none; } }
   .assistant-notice-detail { margin-top: 2px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+  .assistant-timer { display: flex; align-items: center; gap: 16px; box-sizing: border-box; margin-top: 10px; padding: 14px; border-radius: 18px; background: var(--surface-soft); border: 1px solid var(--line); }
+  .assistant-timer-glass { flex: none; width: 44px; height: 60px; color: var(--accent); }
+  .assistant-timer-sand { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 1s linear; }
+  .assistant-timer-main { flex: 1 1 auto; min-width: 0; }
+  .assistant-timer-label { font-size: 13px; color: var(--muted); }
+  .assistant-timer-time { margin-top: 2px; font-size: 34px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .assistant-timer.ended .assistant-timer-time { font-size: 20px; color: var(--muted); }
+  .assistant-timer-bar { margin-top: 8px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .assistant-timer-bar > i { display: block; height: 100%; background: var(--accent); transition: width 1s linear; }
+  .assistant-timer-actions { margin-top: 10px; display: flex; gap: 8px; }
+  .assistant-timer-btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 15px; }
+  .assistant-timer-btn:disabled { opacity: .45; }
+  @media (prefers-reduced-motion: reduce) { .assistant-timer-sand, .assistant-timer-bar > i { transition: none; } }
   `;
 
   const history = readHistory();   // последние реплики для контекста: сохраняются на этом устройстве (HISTORY_KEY) и не уходят никуда, кроме модели
@@ -2261,7 +2274,10 @@
         setNote("");
       }
       if (local !== null) {
-        addBubble("assistant", local, turnId);
+        const localEntry = addBubble("assistant", local, turnId);
+        // Таймер из чата: карточка идёт под ответом, в том же блоке, поэтому «Удалить» убирает и её.
+        const timerNode = typeof window.assistantTimerCard === "function" ? window.assistantTimerCard() : null;
+        if (timerNode) localEntry.insertBefore(timerNode, localEntry.querySelector(".assistant-del"));
         return;
       }
     }

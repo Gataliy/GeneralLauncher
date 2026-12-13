@@ -159,7 +159,7 @@
     body.querySelector('[data-act="new"]').addEventListener("click", () => { setHeroWallpaper(true); });
     body.querySelector('[data-act="save"]').addEventListener("click", () => {
       const url = currentWallpaperUrl();
-      if (!url) { showToast("Обои ещё не загружены"); return; }
+      if (!url) { showToast(noticeText("wallpapers_not_loaded", "Обои ещё не загружены")); return; }
       const list = loadWallpaperFavorites().filter(item => item !== url);
       list.unshift(url);
       saveWallpaperFavorites(list.slice(0, WALLPAPER_FAVORITES_MAX));
@@ -209,16 +209,16 @@
       const id = button.dataset.server;
       const current = enabledServerIds();
       const next = current.includes(id) ? current.filter(item => item !== id) : [...current, id];
-      if (!next.length) { showToast("Включите хотя бы один сервер"); return; }
+      if (!next.length) { showToast(noticeText("server_needed", "Включите хотя бы один сервер")); return; }
       try { localStorage.setItem(WALLPAPER_SERVERS_KEY, JSON.stringify(next)); } catch (error) { /* keep going */ }
       render();
     }));
     const customSave = body.querySelector('[data-act="custom-save"]');
     if (customSave) customSave.addEventListener("click", () => {
       const value = body.querySelector("#wall-custom").value.trim();
-      if (value && !/^https?:\/\//i.test(value)) { showToast("Адрес должен начинаться с http:// или https://", 4000); return; }
+      if (value && !/^https?:\/\//i.test(value)) { showToast(noticeText("server_url_http", "Адрес должен начинаться с http:// или https://"), 4000); return; }
       try { localStorage.setItem(WALLPAPER_CUSTOM_KEY, value); } catch (error) { /* keep going */ }
-      showToast(value ? "Свой сервер сохранён" : "Свой сервер убран");
+      showToast(value ? noticeText("own_server_saved", "Свой сервер сохранён") : noticeText("own_server_removed", "Свой сервер убран"));
       setHeroWallpaper(true);
       render();
     });

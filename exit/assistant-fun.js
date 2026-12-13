@@ -36,6 +36,11 @@
   const TRIP_RE = /поездк|проехал|проехала|проехали|(сколько|какой|какая|какое).*(ехал|ехала|ехали|километр|расход)|расход/i;
   const CURRENCY_RE = /курс\s+(доллар|евро|юан|фунт|иен|лир)|(сколько|почём|почем)\s+(стоит\s+)?(доллар|евро|юан|фунт)/i;
   const CURRENCY_NAME = { "доллар": "доллара", "евро": "евро", "юан": "юаня", "фунт": "фунта", "иен": "иены", "лир": "лиры" };
+  // Падежи валют можно поменять на GitHub (поле currencies). Ключи берём только из встроенного списка.
+  function currencyCase(cur) {
+    const list = window.assistantTexts && window.assistantTexts.currencies;
+    return list && Object.prototype.hasOwnProperty.call(CURRENCY_NAME, cur) && typeof list[cur] === "string" ? list[cur] : "";
+  }
   const LANG_RE = /^(англ|немец|франц|испан|итальян|китай|турец|японск|русск)/i;
   const DAY_MS = 86400000;
   const FUEL_RE = /запас\s+хода|хватит.*(бензин|топлив)|(бензин|топлив).*(хватит|осталось|остал|запас)|сколько.*(бензин|топлив)/i;
@@ -162,8 +167,19 @@
       }
       if (Object.keys(found).length) replies = found;
     }
-    return funRules || Object.keys(prompts).length || voiceStop || quiz || tutorial || models || content || feeds || gameStop || holidays || replies
-      ? { funRules, prompts, voiceStop, quiz, tutorial, models, content, feeds, gameStop, holidays, replies } : null;
+    const shortTexts = (value, keyOk) => {
+      if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+      const found = {};
+      for (const [key, raw] of Object.entries(value)) {
+        const text = typeof raw === "string" ? raw.trim() : "";
+        if (keyOk(key) && text && text.length <= 200) found[key] = text;
+      }
+      return Object.keys(found).length ? found : null;
+    };
+    const notices = shortTexts(data.notices, key => /^[a-z_]{1,40}$/.test(key));
+    const currencies = shortTexts(data.currencies, key => Object.prototype.hasOwnProperty.call(CURRENCY_NAME, key));
+    return funRules || Object.keys(prompts).length || voiceStop || quiz || tutorial || models || content || feeds || gameStop || holidays || replies || notices || currencies
+      ? { funRules, prompts, voiceStop, quiz, tutorial, models, content, feeds, gameStop, holidays, replies, notices, currencies } : null;
   }
 
   // Инструкция с GitHub, если она есть; иначе текст из кода. Общие правила добавляются в конец, как раньше.
@@ -231,8 +247,10 @@
   let riddleAnswer = null;   // ответ на загадку, который ещё не назвали
   let riddleQuestion = null; // сама загадка, пока ответ не назван
   let riddleOffer = false;   // после ответа можно сказать «да» — новая загадка
-  let timers = [];           // активные таймеры: { id, endAt, handle }
+  let timers = [];           // активные таймеры: { id, endAt, handle, total } (total в мс, 0 — неизвестно после перезапуска)
   let timerSeq = 0;
+  let timerCardId = null;    // таймер, поставленный в этом ответе: карточка выводится под ответом
+  const timerEnd = new Map(); // почему таймер закончился: "done" или "stopped" (для карточки)
   const TIMERS_KEY = "generic_launcher_assistant_timers_v1";
   const RIDDLE_KEY = "generic_launcher_assistant_riddle_v1";
   let lastFun = null;        // последний анекдот, стишок, скороговорка или факт: для «ещё» и «объясни»
@@ -472,7 +490,7 @@
   function timerReply(t) {
     if (TIMER_CANCEL_RE.test(t)) {
       if (!timers.length) return "Таймера нет.";
-      timers.forEach(x => clearTimeout(x.handle));
+      timers.forEach(x => { clearTimeout(x.handle); timerEnd.set(x.id, "stopped"); });
       timers = [];
       saveTimers();
       return "Таймер отменён.";
@@ -486,7 +504,7 @@
     const sec = timerSeconds(t);
     if (sec === null || !(sec >= 1)) return "На сколько поставить таймер? Например, на пять минут.";
     if (sec > TIMER_MAX_SEC) return "Таймер можно поставить не больше чем на 12 часов.";
-    startTimer(Date.now() + sec * 1000);
+    timerCardId = startTimer(Date.now() + sec * 1000, sec * 1000);
     return "Таймер на " + fmtDuration(sec, true) + " поставлен.";
   }
 
@@ -551,7 +569,7 @@
   async function currencyText(t) {
     try {
       const cur = ((t.match(/доллар|евро|юан|фунт|иен|лир/i) || ["евро"])[0]).toLowerCase();
-      const name = CURRENCY_NAME[cur] || cur;
+      const name = currencyCase(cur) || CURRENCY_NAME[cur] || cur;
       if (typeof window.assistantSearch !== "function") return "Курс ищу в интернете. Включите поиск во вкладке «Ассистент» в настройках.";
       const found = await window.assistantSearch("курс " + name + " к рублю сегодня", "Ответь коротко: курс к рублю на сегодня, с датой. Если точных данных нет, так и скажи.");
       return found || "Поиск выключен. Включите его во вкладке «Ассистент» в настройках, и я найду курс.";
@@ -582,15 +600,18 @@
   function saveTimers() {
     try { localStorage.setItem(TIMERS_KEY, JSON.stringify(timers.map(x => x.endAt))); } catch (e) { /* без хранилища — только в памяти */ }
   }
-  function startTimer(endAt) {
+  function startTimer(endAt, totalMs) {
     const id = ++timerSeq;
-    const handle = setTimeout(() => {
-      timers = timers.filter(x => x.id !== id);
-      saveTimers();
-      if (typeof window.assistantNotifyNow === "function") window.assistantNotifyNow("Таймер", "Время вышло");
-    }, Math.max(0, endAt - Date.now()));
-    timers.push({ id, endAt, handle });
+    const handle = setTimeout(() => timerDone(id), Math.max(0, endAt - Date.now()));
+    timers.push({ id, endAt, handle, total: totalMs || 0 });
     saveTimers();
+    return id;
+  }
+  function timerDone(id) {
+    timers = timers.filter(x => x.id !== id);
+    timerEnd.set(id, "done");
+    saveTimers();
+    if (typeof window.assistantNotifyNow === "function") window.assistantNotifyNow("Таймер", "Время вышло");
   }
   function restoreTimers() {
     let ends = [];
@@ -605,6 +626,94 @@
     }
     saveTimers();
   }
+  // ---- карточка таймера в чате: песок убывает вместе со временем; «+1 мин» и «Стоп» относятся только к этому таймеру ----
+  function timerCard(id) {
+    const card = document.createElement("div");
+    card.className = "assistant-timer";
+    card.innerHTML =
+      '<svg class="assistant-timer-glass" viewBox="0 0 60 80" aria-hidden="true">' +
+      '<rect x="6" y="3" width="48" height="6" rx="2" fill="currentColor"/>' +
+      '<rect x="6" y="71" width="48" height="6" rx="2" fill="currentColor"/>' +
+      '<path d="M12 9 H48 L33 40 L48 71 H12 L27 40 Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path class="assistant-timer-sand top" d="M13.9 13 H46.1 L34.9 36 H25.1 Z" fill="currentColor" opacity=".9"/>' +
+      '<path class="assistant-timer-sand bottom" d="M14.4 66 H45.6 L48 71 H12 Z" fill="currentColor" opacity=".9"/>' +
+      '</svg>' +
+      '<div class="assistant-timer-main">' +
+      '<div class="assistant-timer-label">Таймер · осталось</div>' +
+      '<div class="assistant-timer-time"></div>' +
+      '<div class="assistant-timer-bar"><i></i></div>' +
+      '<div class="assistant-timer-actions">' +
+      '<button type="button" class="assistant-timer-btn" data-act="plus">+1 мин</button>' +
+      '<button type="button" class="assistant-timer-btn" data-act="stop">Стоп</button>' +
+      '</div></div>';
+    const timeEl = card.querySelector(".assistant-timer-time");
+    const barWrap = card.querySelector(".assistant-timer-bar");
+    const bar = barWrap.querySelector("i");
+    const topSand = card.querySelector(".assistant-timer-sand.top");
+    const bottomSand = card.querySelector(".assistant-timer-sand.bottom");
+    const plus = card.querySelector('[data-act="plus"]');
+    const stop = card.querySelector('[data-act="stop"]');
+    const pad = n => String(n).padStart(2, "0");
+    const render = () => {
+      const t = timers.find(x => x.id === id);
+      if (!t) {
+        const why = timerEnd.get(id) || "done";
+        card.classList.add("ended");
+        timeEl.textContent = why === "stopped" ? "Остановлен" : "Время вышло";
+        topSand.style.transform = "scaleY(0)";
+        bottomSand.style.transform = "scaleY(1)";
+        bar.style.width = "0%";
+        plus.disabled = true;
+        stop.disabled = true;
+        return false;
+      }
+      const left = Math.max(0, t.endAt - Date.now());
+      const secs = Math.ceil(left / 1000);
+      const h = Math.floor(secs / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      const s = secs % 60;
+      timeEl.textContent = h ? h + ":" + pad(m) + ":" + pad(s) : pad(m) + ":" + pad(s);
+      const f = t.total > 0 ? Math.min(1, left / t.total) : 1;
+      barWrap.hidden = !(t.total > 0);
+      bar.style.width = (f * 100) + "%";
+      topSand.style.transform = "scaleY(" + f.toFixed(3) + ")";
+      bottomSand.style.transform = "scaleY(" + Math.max(0.1, 1 - f).toFixed(3) + ")";
+      return true;
+    };
+    plus.addEventListener("click", event => {
+      event.stopPropagation();
+      const t = timers.find(x => x.id === id);
+      if (!t) return;
+      clearTimeout(t.handle);
+      t.endAt += 60000;
+      if (t.total > 0) t.total += 60000;
+      t.handle = setTimeout(() => timerDone(id), Math.max(0, t.endAt - Date.now()));
+      saveTimers();
+      render();
+    });
+    stop.addEventListener("click", event => {
+      event.stopPropagation();
+      const t = timers.find(x => x.id === id);
+      if (!t) return;
+      clearTimeout(t.handle);
+      timerEnd.set(id, "stopped");
+      timers = timers.filter(x => x.id !== id);
+      saveTimers();
+      render();
+    });
+    render();
+    const ticker = setInterval(() => {
+      if (!card.isConnected || !render()) clearInterval(ticker);
+    }, 1000);
+    return card;
+  }
+  // assistant.js берёт карточку один раз, сразу после ответа о таймере.
+  window.assistantTimerCard = function () {
+    if (timerCardId === null) return null;
+    const id = timerCardId;
+    timerCardId = null;
+    return timerCard(id);
+  };
   function persistRiddle() {
     try {
       if (riddleQuestion && riddleAnswer) localStorage.setItem(RIDDLE_KEY, JSON.stringify({ q: riddleQuestion, a: riddleAnswer }));

@@ -42,7 +42,7 @@ function dispatchNextEnumCommand() {
   if (carJson && bridge.has("requestCarCommandAsync")) {
     if (!bridge.requestCarCommandAsync(item.requestId, carJson)) {
       finishEnumCommand(item.requestId);
-      showToast("Команда временно недоступна");
+      showToast(noticeText("command_unavailable", "Команда временно недоступна"));
       return;
     }
     item.watchdog = setTimeout(() => finishEnumCommand(item.requestId), COMMAND_WATCHDOG_MS);
@@ -52,7 +52,7 @@ function dispatchNextEnumCommand() {
   if (bridge.has("requestRunEnumAsync")) {
     if (!bridge.runEnumAsync(item.requestId, item.command)) {
       finishEnumCommand(item.requestId);
-      showToast("Команда временно недоступна");
+      showToast(noticeText("command_unavailable", "Команда временно недоступна"));
       return;
     }
     item.watchdog = setTimeout(() => finishEnumCommand(item.requestId), COMMAND_WATCHDOG_MS);
@@ -70,7 +70,7 @@ function finishEnumCommand(requestId, response = null) {
   if (!item || item.requestId !== requestId) return;
   clearTimeout(item.watchdog);
   state.commandInFlight = null;
-  if (response?.error) showToast("Команда не выполнена");
+  if (response?.error) showToast(noticeText("command_failed", "Команда не выполнена"));
   setTimeout(dispatchNextEnumCommand, 70);
   setTimeout(pollCarState, 350);
   setTimeout(pollSunroof, 350);

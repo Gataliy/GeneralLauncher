@@ -118,7 +118,7 @@
           title: "Убрать из плитки?",
           text: "Плитка станет пустой.",
           label: "Удалить",
-          action: () => { apps[i] = null; save(); render(); showToast("Плитка очищена"); }
+          action: () => { apps[i] = null; save(); render(); showToast(noticeText("tile_cleared", "Плитка очищена")); }
         });
       }
     });
@@ -153,7 +153,7 @@
       save();
       closeSheet();
       render();
-      showToast("Плитка обновлена");
+      showToast(noticeText("tile_updated", "Плитка обновлена"));
     });
   }
 

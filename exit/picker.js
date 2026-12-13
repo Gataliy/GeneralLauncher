@@ -182,7 +182,7 @@ function renderPicker() {
       remove.textContent = "×";
       remove.addEventListener("click", () => {
         hideSplit(item.raw);
-        showToast("Убрано из лаунчера. Саму комбинацию удалите в JCarTools");
+        showToast(noticeText("combo_removed", "Убрано из лаунчера. Саму комбинацию удалите в JCarTools"));
         renderPicker();
       });
       row.appendChild(remove);
@@ -239,5 +239,5 @@ function assignPickerItem(item) {
   saveSlots();
   renderSlots();
   closePicker();
-  showToast("Слот обновлён");
+  showToast(noticeText("slot_updated", "Слот обновлён"));
 }

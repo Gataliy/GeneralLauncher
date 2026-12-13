@@ -367,7 +367,7 @@
   let fanHoldUntil = 0;
   function setFan(level) {
     if (document.body.classList.contains("hw-edit")) return;
-    if (fanLevel == null) { showToast("Нет данных о вентиляторе от машины"); return; }
+    if (fanLevel == null) { showToast(noticeText("fan_no_data", "Нет данных о вентиляторе от машины")); return; }
     const next = Math.max(FAN_MIN, Math.min(FAN_MAX, level));
     if (next === fanLevel) return;
     fanLevel = next;
@@ -1003,7 +1003,7 @@
     const body = document.body.classList;
     if (body.contains("player-expanded") || body.contains("night-mode")) return false;
     if (typeof state !== "undefined" && typeof state.speedKmh === "number" && state.speedKmh > 0) {
-      if (typeof showToast === "function") showToast("На ходу раскладку не меняем");
+      if (typeof showToast === "function") showToast(noticeText("layout_moving", "На ходу раскладку не меняем"));
       return false;
     }
     editing = true;
