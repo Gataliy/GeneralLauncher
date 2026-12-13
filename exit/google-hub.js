@@ -83,7 +83,7 @@
   async function callApi(params) {
     const base = execUrl();
     if (!base) throw new Error("Укажите адрес веб-приложения (/exec) в Настройках, вкладка Google.");
-    if (!/^https:\/\//.test(base)) throw new Error("Адрес должен начинаться с https://");
+    if (!/^https:\/\//.test(base)) throw new Error(noticeText("google_url_https", "Адрес должен начинаться с https://"));
     const url = new URL(base);
     url.searchParams.set("secret", secret());
     url.searchParams.set("_ts", String(Date.now()));

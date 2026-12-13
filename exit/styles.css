@@ -158,6 +158,7 @@ body.player-expanded .player-widget.expanded .source-controls { grid-column: 3; 
 #toast-stack .toast-item.visible { opacity: 1; transform: none; }
 #toast-stack .toast-item.visible.older { opacity: .7; transform: scale(.96); transform-origin: 50% 100%; }
 #toast-stack .toast-item.visible.older.deep { opacity: .45; transform: scale(.92); transform-origin: 50% 100%; }
+#toast-stack .toast-more { align-self: flex-end; padding-right: 4px; font-size: 14px; line-height: 1; color: var(--text, #f4f4f6); opacity: .6; }
 :root[data-theme="light"] #toast-stack .toast-item { background: rgba(255, 255, 255, .97); box-shadow: 0 14px 40px rgba(0, 0, 0, .18); }
 @media (prefers-reduced-motion: reduce) { #toast-stack, #toast-stack .toast-item { transition: none; } }
 

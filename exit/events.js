@@ -53,25 +53,50 @@ function toastStack() {
   return stack;
 }
 function refreshToastStack(stack) {
-  const items = [...stack.children];
+  const items = [...stack.querySelectorAll(":scope > .toast-item")];
   items.forEach((el, i) => {
     const depth = items.length - 1 - i;
     el.classList.toggle("older", depth >= 1);
     el.classList.toggle("deep", depth >= 2);
   });
 }
+// Сверх трёх сообщения ждут в очереди; «Ещё N» над стопкой показывает, сколько их ждёт.
+const toastWaiting = [];
+function toastCount(stack) {
+  let more = stack.querySelector(".toast-more");
+  if (!more) {
+    more = document.createElement("div");
+    more.className = "toast-more";
+    stack.prepend(more);
+  }
+  more.textContent = "Ещё " + toastWaiting.length;
+  more.hidden = toastWaiting.length === 0;
+}
 function showToast(message, duration = 1900) {
   const stack = toastStack();
+  if (stack.querySelectorAll(":scope > .toast-item").length >= TOAST_STACK_MAX) {
+    toastWaiting.push([message, duration]);
+    toastCount(stack);
+    return;
+  }
+  addToastItem(stack, message, duration);
+}
+function addToastItem(stack, message, duration) {
   const item = document.createElement("div");
   item.className = "toast-item";
   item.textContent = message;
   stack.appendChild(item);
-  while (stack.children.length > TOAST_STACK_MAX) stack.firstElementChild.remove();
   refreshToastStack(stack);
   requestAnimationFrame(() => item.classList.add("visible"));
   setTimeout(() => {
     item.classList.remove("visible");
-    setTimeout(() => { item.remove(); refreshToastStack(stack); }, 220);
+    setTimeout(() => {
+      item.remove();
+      refreshToastStack(stack);
+      const next = toastWaiting.shift();
+      if (next) addToastItem(stack, next[0], next[1]);
+      toastCount(stack);
+    }, 220);
   }, duration);
 }
 
