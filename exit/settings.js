@@ -52,6 +52,43 @@
   const ACCENTS = [["default", "#6fc3fa", "Голубой"], ["green", "#7bd88f", "Зелёный"], ["amber", "#ffb454", "Янтарный"], ["pink", "#ff6b8b", "Розовый"], ["violet", "#b39ddb", "Сиреневый"], ["red", "#ff5c5c", "Красный"], ["orange", "#ff8a3d", "Оранжевый"], ["teal", "#2fc4b2", "Бирюзовый"], ["indigo", "#5b7cfa", "Синий"], ["contrast", "", "Контраст"]];
   function cardStyleMode() { try { return localStorage.getItem(CARD_STYLE_KEY) || "solid"; } catch (e) { return "solid"; } }
   function accentMode() { try { return localStorage.getItem(ACCENT_KEY) || "default"; } catch (e) { return "default"; } }
+  // Обложка: часы, погода и плеер скрыты, на экране только ассистент и приложения. По умолчанию скрыты, в настройках можно показать.
+  const COVER_BARE_KEY = "generic_launcher_cover_bare_v1";
+  function coverBare() { try { return localStorage.getItem(COVER_BARE_KEY) !== "off"; } catch (e) { return true; } }
+  function applyCoverBare() {
+    document.body.classList.toggle("cover-bare", coverBare());
+  }
+  function initCoverBare() { applyCoverBare(); }
+  // Долгое нажатие на фон обложки тоже переключает часы, погоду и плеер. Нажатия по виджетам, кнопкам и альбому не считаются.
+  const COVER_HOLD_MS = 600;
+  const COVER_HOLD_SKIP = "button, a, input, select, textarea, [role='button'], #album-art, .hero-clock, #weather-widget, .player-widget, #open-assistant, #assistant-cover, #assistant-goo, #assistant-badge, #radial-button, #radial-menu, #toast";
+  let coverHoldTimer = null, coverHoldX = 0, coverHoldY = 0, coverHoldFired = false;
+  function clearCoverHold() { clearTimeout(coverHoldTimer); coverHoldTimer = null; }
+  document.addEventListener("pointerdown", event => {
+    clearCoverHold();
+    coverHoldFired = false;
+    if (event.button !== 0 || !document.body.classList.contains("player-expanded")) return;
+    const t = event.target;
+    if (t instanceof Element && t.closest(COVER_HOLD_SKIP)) return;
+    coverHoldX = event.clientX; coverHoldY = event.clientY;
+    coverHoldTimer = setTimeout(() => {
+      coverHoldTimer = null;
+      coverHoldFired = true;
+      try { localStorage.setItem(COVER_BARE_KEY, coverBare() ? "off" : "on"); } catch (e) { /* keep going */ }
+      applyCoverBare();
+    }, COVER_HOLD_MS);
+  }, true);
+  document.addEventListener("pointermove", event => {
+    if (coverHoldTimer && Math.hypot(event.clientX - coverHoldX, event.clientY - coverHoldY) > 10) clearCoverHold();
+  }, true);
+  ["pointerup", "pointercancel"].forEach(type => document.addEventListener(type, clearCoverHold, true));
+  // После сработавшего долгого нажатия отпускание не должно быть тапом.
+  document.addEventListener("click", event => {
+    if (!coverHoldFired) return;
+    coverHoldFired = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }, true);
   function applyLook() {
     document.documentElement.dataset.style = cardStyleMode();
     const accent = ACCENTS.find(item => item[0] === accentMode());
@@ -60,6 +97,7 @@
     else document.documentElement.style.removeProperty("--accent");
   }
   applyLook();
+  if (document.body) initCoverBare(); else document.addEventListener("DOMContentLoaded", initCoverBare);
 
   function renderLook() {
     const current = themeChoice();
@@ -470,6 +508,10 @@
         <h4 class="set-block-title">${card ? label(screenSel) : "Нет карточек"}</h4>
         ${panel}
       </div>
+      <div class="set-block">
+        <h4 class="set-block-title">Обложка</h4>
+        <div class="set-line"><span class="set-line-text"><span class="set-line-name">Часы, погода и плеер</span><small>Долгое нажатие на фон обложки тоже переключает</small></span><span class="set-row"><button type="button" data-cover-bare class="${coverBare() ? "on" : ""}">${coverBare() ? "Скрыты" : "Показаны"}</button></span></div>
+      </div>
       <div class="set-row set-actions"><button type="button" data-act="reset">Сбросить раскладку</button></div>`;
     body.querySelectorAll("[data-sel]").forEach(b => b.addEventListener("click", () => { screenSel = b.dataset.sel; renderScreen(); }));
     if (!card) return;
@@ -488,6 +530,11 @@
       label: "Сбросить",
       action: () => { api.reset(); renderScreen(); }
     }));
+    body.querySelector("[data-cover-bare]").addEventListener("click", () => {
+      try { localStorage.setItem(COVER_BARE_KEY, coverBare() ? "off" : "on"); } catch (e) { /* keep going */ }
+      applyCoverBare();
+      renderScreen();
+    });
   }
 
   // Visualizer styles: the same list as the long press on the visualizer (viz.js).

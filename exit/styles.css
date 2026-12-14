@@ -2189,3 +2189,11 @@ body.player-expanded .player-widget.expanded .track-like:disabled { opacity: .45
   background: rgb(255, 255, 255) !important;
 }
 :root[data-theme="light"] .set-body .accent-dot[data-accent="contrast"] { background: #000000 !important; }
+
+/* Режим обложки: часы, погода и плеер не видны, на экране остаются ассистент и приложения. Ряд остаётся в раскладке (visibility), поэтому ничего не сдвигается. Включено классом cover-bare: настройка «Главный экран», блок «Обложка».
+   Обложка невидима, но нажимается: по её месту выходим из режима, как и раньше. Блок в конце файла: перебивает фон панели из правил выше (они с !important). */
+body.player-expanded.cover-bare #player-stage .hero-bottom.in-stage > .player-widget { background: transparent !important; border-color: transparent !important; box-shadow: none !important; backdrop-filter: none !important; }
+body.player-expanded.cover-bare #player-stage .hero-bottom.in-stage > .hero-clock,
+body.player-expanded.cover-bare #player-stage .hero-bottom.in-stage > #weather-widget { visibility: hidden; }
+body.player-expanded.cover-bare #player-stage .hero-bottom.in-stage > .player-widget > *:not(#album-art) { visibility: hidden; }
+body.player-expanded.cover-bare #player-stage .hero-bottom.in-stage > .player-widget > #album-art { opacity: 0; }
