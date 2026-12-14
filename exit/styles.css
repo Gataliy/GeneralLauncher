@@ -2204,3 +2204,10 @@ body.player-expanded #assistant-cover.pill-left .assistant-pill { left: auto; ri
 body.player-expanded #assistant-cover.pill-left.has-pill .assistant-pill { transform: none; }
 body.player-expanded.cover-edit #open-assistant,
 body.player-expanded.cover-edit #radial-button { outline: 2px dashed var(--accent); outline-offset: 6px; cursor: grab; touch-action: none; }
+
+/* Список итогов в настройках ассистента: строки с датой, разделители темы */
+.assistant-summaries .assistant-summary-row { align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.assistant-summaries .assistant-summary-row:last-child { border-bottom: 0; }
+.assistant-summaries .assistant-summary-main { display: grid; gap: 4px; min-width: 0; flex: 1 1 auto; }
+.assistant-summaries .assistant-summary-main > span { font-size: 16px; line-height: 1.4; }
+.assistant-summaries .assistant-summary-day { font-size: 13px; color: var(--muted); }

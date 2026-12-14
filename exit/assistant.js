@@ -712,24 +712,40 @@
   const SUMMARY_SKIP = /(?<![а-яё])(диагноз|болезн|болею|болеет|болит|боль|боли|заболе|лекарств|таблетк|давлени|диабет|беременн|психиатр|психолог|терапевт|врач|больниц|аллерги|инвалид|лечени|инсульт|инфаркт|депресс|адрес|живу|прописк|координат|геолокац|местоположен|улиц|проспект|квартир|GPS|пароль|ключ|токен|\+\d|\d{10,}|8[\s(-]?\d{3}[\s)-]?\d{3})/i;
 
   // Список итогов во вкладке «Ассистент»: каждую строку можно удалить отдельно. Текст вставляем как текст, не как разметку.
+  function summaryParts(line) {
+    const m = /^(\d{4})-(\d{2})-(\d{2}):\s*([\s\S]*)$/.exec(line);
+    if (!m) return { day: "", text: line };
+    const months = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+    return { day: Number(m[3]) + " " + months[Number(m[2]) - 1], text: m[4] };
+  }
   function renderSummaries() {
     if (!settingsRoot) return;
     const box = settingsRoot.querySelector(".assistant-summaries");
     if (!box) return;
     const list = readSummaries();
     const rows = list.length ? list.map((line, index) => {
+      const parts = summaryParts(line);
       const row = document.createElement("div");
       row.className = "assistant-summary-row";
+      const main = document.createElement("div");
+      main.className = "assistant-summary-main";
+      if (parts.day) {
+        const day = document.createElement("small");
+        day.className = "assistant-summary-day";
+        day.textContent = parts.day;
+        main.append(day);
+      }
       const text = document.createElement("span");
-      text.textContent = line;
+      text.textContent = parts.text;
+      main.append(text);
       const del = document.createElement("button");
       del.type = "button";
       del.className = "assistant-summary-del";
       del.dataset.index = String(index);
       del.textContent = "Удалить";
-      row.append(text, del);
+      row.append(main, del);
       return row;
-    }) : [Object.assign(document.createElement("small"), { textContent: "Итогов пока нет" })];
+    }).reverse() : [Object.assign(document.createElement("small"), { textContent: "Итогов пока нет" })];
     box.replaceChildren(...rows);
   }
 
