@@ -50,6 +50,7 @@
   const CARD_STYLE_KEY = "generic_launcher_card_style_v1";
   const ACCENT_KEY = "generic_launcher_accent_v1";
   const ACCENTS = [["default", "#6fc3fa", "Голубой"], ["green", "#7bd88f", "Зелёный"], ["amber", "#ffb454", "Янтарный"], ["pink", "#ff6b8b", "Розовый"], ["violet", "#b39ddb", "Сиреневый"], ["red", "#ff5c5c", "Красный"], ["orange", "#ff8a3d", "Оранжевый"], ["teal", "#2fc4b2", "Бирюзовый"], ["indigo", "#5b7cfa", "Синий"], ["contrast", "", "Контраст"]];
+  window.launcherLabelTarget?.("accents", ACCENTS);
   function cardStyleMode() { try { return localStorage.getItem(CARD_STYLE_KEY) || "solid"; } catch (e) { return "solid"; } }
   function accentMode() { try { return localStorage.getItem(ACCENT_KEY) || "default"; } catch (e) { return "default"; } }
   // Обложка: часы, погода и плеер скрыты, на экране только ассистент и приложения. По умолчанию скрыты, в настройках можно показать.
@@ -440,6 +441,7 @@
   const TEMP_SCALE = ["LO", ...Array.from({ length: 29 }, (_, i) => 16 + i * 0.5), "HI"];
   const tempLabel = v => (v == null ? "—" : v === "LO" || v === "HI" ? v : v + " °C");
   const CLIMATE_SEATS = ["Водитель", "Пассажир", "Сзади слева", "Сзади справа"];
+  window.launcherLabelTarget?.("climateSeats", CLIMATE_SEATS);
   function renderClimate() {
     if (!window.climateRulesGet) {
       body.innerHTML = '<div class="set-block"><p class="set-note">Модуль климата недоступен.</p></div>';

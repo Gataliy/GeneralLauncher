@@ -94,6 +94,7 @@ const TEMP_ZONES = {
   driver: { label: "Температура водителя", short: "Водитель", up: "Driver_Temp_Up", down: "Driver_Temp_Down", key: "driverTemp" },
   passenger: { label: "Температура пассажира", short: "Пассажир", up: "Passenger_Temp_Up", down: "Passenger_Temp_Down", key: "passengerTemp" }
 };
+window.launcherLabelTarget?.("tempZones", TEMP_ZONES);
 // The raw +/- commands are hidden from the picker: one temperature slot per zone has both halves.
 const TEMP_MERGED = Object.values(TEMP_ZONES).flatMap(zone => [zone.up, zone.down]);
 const TEMP_POLL_MS = 5_000;

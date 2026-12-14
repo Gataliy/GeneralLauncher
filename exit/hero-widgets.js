@@ -61,6 +61,7 @@
     else if (lastLock === "unlocked") chips.push({ label: "Двери", value: "открыты", open: true });
     const OPEN_STATES = ["open", "partial", "tilted"];
     const STATE_WORDS = { closed: "закрыт", open: "открыт", partial: "частично", tilted: "наклон", ajar: "приоткрыт" };
+    window.launcherLabelTarget?.("stateWords", STATE_WORDS);
     // Sunroof and trunk from the car's own state commands (see core_manifest). Old data is used only when these are missing.
     const sunCar = carStates.get_sunroof_state;
     const sun = state.sunroofOpen;
@@ -173,9 +174,12 @@
   }
 
   const SHEET_STATE_WORDS = { closed: "закрыт", open: "открыт", partial: "частично открыт", tilted: "наклон" };
+  window.launcherLabelTarget?.("sheetStateWords", SHEET_STATE_WORDS);
   const SHEET_OPEN_STATES = ["open", "partial", "tilted"];
   const SHEET_WINDOW_NAMES = ["водитель", "пассажир", "сзади слева", "сзади справа"];
+  window.launcherLabelTarget?.("sheetWindowNames", SHEET_WINDOW_NAMES);
   const SHEET_WHEELS = [["flWarning", "Переднее левое"], ["frWarning", "Переднее правое"], ["rlWarning", "Заднее левое"], ["rrWarning", "Заднее правое"]];
+  window.launcherLabelTarget?.("sheetWheels", SHEET_WHEELS);
   const sheetRow = (label, value, open) => ({ label, value, open: !!open });
   function carDetailGroups() {
     const groups = [];
@@ -279,6 +283,7 @@
   const COLS = 20;
   const EDITABLE = ["state", "nav", "clock", "weather", "player", "calendar", "viz"];
   const CARD_NAMES = { state: "Состояние автомобиля", nav: "Навигация", clock: "Часы", weather: "Погода", calendar: "Календарь · события", viz: "Визуализатор" };
+  window.launcherLabelTarget?.("cardNames", CARD_NAMES);
   const MOVABLE = { state: ".hw-state", nav: ".hw-nav", clock: ".hero-clock", weather: "#weather-widget", player: ".player-widget", calendar: "#hw-slot-calendar", viz: "#hw-slot-viz" };
   const MIN_SPAN = { state: 4, nav: 4, clock: 3, weather: 3, player: 8, calendar: 4, viz: 4 };
   // Columns for the strip cards when they are added to an older saved layout.
@@ -293,7 +298,9 @@
   const MAX_ROW_H = 260;
   const MAX_OFFSET = 300;
   const RULES = [["always", "Всегда"], ["nav", "При навигации"], ["radar", "При радаре"], ["noRadar", "Кроме радара"]];
+  window.launcherLabelTarget?.("rules", RULES);
   const ALIGNS = [["start", "К началу"], ["center", "По центру"], ["end", "К концу"], ["stretch", "Растянуть"]];
+  window.launcherLabelTarget?.("aligns", ALIGNS);
   const ALIGN_CSS = { start: "flex-start", center: "center", end: "flex-end", stretch: "stretch" };
   // Same placement as the CSS home screen (20 columns, rows 150 px, gaps 14 px across and 28 px between rows).
   const DEFAULT = {

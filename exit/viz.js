@@ -6,6 +6,7 @@
     ["bars", "Столбики"], ["mirror", "Зеркальные"], ["dots", "Точки"], ["lines", "Тонкие линии"],
     ["segments", "Сегменты"], ["bubbles", "Кружки"], ["wave", "Волна"], ["area", "Волна с заливкой"]
   ];
+  window.launcherLabelTarget?.("vizStyles", STYLES);
   const N = 36;
   const el = document.createElement("div");
   el.id = "viz";

@@ -119,6 +119,7 @@ const SOURCE_APPS = [
   { label: "Музыка", packageName: "ru.yandex.music" },
   { label: "Радио", packageName: "ru.yandex.mobile.fmradio" }
 ];
+window.launcherLabelTarget?.("sourceApps", SOURCE_APPS);
 
 // The buttons sit above the prev / play / next row. A wrapper keeps the row's place in every player layout.
 function bindSourceButtons() {

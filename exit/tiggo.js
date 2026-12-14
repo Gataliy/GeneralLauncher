@@ -15,6 +15,7 @@ function launchTiggoApp(packageName) {
 
 // Animated car highlight for the trunk, windows and roof. Regions are fractions of the top-view picture.
 const CAR_ANIM_TEXT = { trunk: "Багажник", roof: "Люк", windows: "Окна" };
+window.launcherLabelTarget?.("carAnimText", CAR_ANIM_TEXT);
 
 function carAnimKind(command) {
   const c = String(command || "");
