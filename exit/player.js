@@ -258,6 +258,9 @@ function bindRadialMenu() {
     const r = button.getBoundingClientRect();
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
+    // Дуга раскрывается внутрь экрана. Кнопка справа сверху — как раньше; при переносе дуга зеркалится.
+    const mirrorX = cx > window.innerWidth / 2 ? 1 : -1;
+    const mirrorY = cy < window.innerHeight / 2 ? 1 : -1;
     menu.replaceChildren(...slots.map((slot, i) => {
       const label = slot.getAttribute("aria-label") || "Приложение";
       const el = document.createElement("button");
@@ -270,8 +273,8 @@ function bindRadialMenu() {
       const a = (RADIAL_ANGLES[i] * Math.PI) / 180;
       el.style.left = `${cx}px`;
       el.style.top = `${cy}px`;
-      el.style.setProperty("--dx", `${Math.round(RADIAL_RADIUS * Math.cos(a))}px`);
-      el.style.setProperty("--dy", `${Math.round(RADIAL_RADIUS * Math.sin(a))}px`);
+      el.style.setProperty("--dx", `${Math.round(RADIAL_RADIUS * Math.cos(a) * mirrorX)}px`);
+      el.style.setProperty("--dy", `${Math.round(RADIAL_RADIUS * Math.sin(a) * mirrorY)}px`);
       // Долгое нажатие: меню открываем, пока пункт ещё стоит на дуге (от него берётся положение), и только потом закрываем круг.
       let timer = null;
       let held = false;

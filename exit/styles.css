@@ -2197,3 +2197,10 @@ body.player-expanded.cover-bare #player-stage .hero-bottom.in-stage > .hero-cloc
 body.player-expanded.cover-bare #player-stage .hero-bottom.in-stage > #weather-widget { visibility: hidden; }
 body.player-expanded.cover-bare #player-stage .hero-bottom.in-stage > .player-widget > *:not(#album-art) { visibility: hidden; }
 body.player-expanded.cover-bare #player-stage .hero-bottom.in-stage > .player-widget > #album-art { opacity: 0; }
+
+/* Значки на обложке можно переставить: положение задаётся инлайном из settings.js. Здесь сторона облачка ассистента и вид режима правки. */
+body.player-expanded #assistant-cover.pill-left #open-assistant { left: auto; right: 0; }
+body.player-expanded #assistant-cover.pill-left .assistant-pill { left: auto; right: 30px; transform: translateX(28px); }
+body.player-expanded #assistant-cover.pill-left.has-pill .assistant-pill { transform: none; }
+body.player-expanded.cover-edit #open-assistant,
+body.player-expanded.cover-edit #radial-button { outline: 2px dashed var(--accent); outline-offset: 6px; cursor: grab; touch-action: none; }

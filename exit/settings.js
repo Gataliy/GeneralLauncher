@@ -67,7 +67,7 @@
   document.addEventListener("pointerdown", event => {
     clearCoverHold();
     coverHoldFired = false;
-    if (event.button !== 0 || !document.body.classList.contains("player-expanded")) return;
+    if (event.button !== 0 || !document.body.classList.contains("player-expanded") || document.body.classList.contains("cover-edit")) return;
     const t = event.target;
     if (t instanceof Element && t.closest(COVER_HOLD_SKIP)) return;
     coverHoldX = event.clientX; coverHoldY = event.clientY;
@@ -89,6 +89,127 @@
     event.stopPropagation();
     event.preventDefault();
   }, true);
+  // Значки на обложке можно перетащить. Долгое нажатие на значок включает режим правки, тап по фону выходит из него.
+  const COVER_POS_KEY = "generic_launcher_cover_pos_v1";
+  const COVER_ICON_PX = 64;
+  const COVER_EDIT_MS = 700;
+  function coverPositions() { try { return JSON.parse(localStorage.getItem(COVER_POS_KEY)) || {}; } catch (e) { return {}; } }
+  function saveCoverPosition(name, pos) {
+    const all = coverPositions();
+    all[name] = pos;
+    try { localStorage.setItem(COVER_POS_KEY, JSON.stringify(all)); } catch (e) { /* keep going */ }
+  }
+  function clampCover(x, y) {
+    return {
+      x: Math.round(Math.min(Math.max(8, x), window.innerWidth - COVER_ICON_PX - 8)),
+      y: Math.round(Math.min(Math.max(8, y), window.innerHeight - COVER_ICON_PX - 8)),
+    };
+  }
+  // Облачко ассистента раскрывается внутрь экрана: правее середины значок закрепляется правым краем.
+  function placeAssistant(x, y) {
+    const wrap = document.getElementById("assistant-cover");
+    if (!wrap) return;
+    const pillLeft = x + COVER_ICON_PX / 2 > window.innerWidth / 2;
+    wrap.classList.toggle("pill-left", pillLeft);
+    wrap.style.top = y + "px";
+    wrap.style.left = pillLeft ? "auto" : x + "px";
+    wrap.style.right = pillLeft ? (window.innerWidth - x - COVER_ICON_PX) + "px" : "auto";
+  }
+  function placeApps(x, y) {
+    const btn = document.getElementById("radial-button");
+    if (!btn) return;
+    btn.style.left = x + "px";
+    btn.style.top = y + "px";
+    btn.style.right = "auto";
+  }
+  // Без сохранённого места значки остаются на своих местах из CSS.
+  function applyCoverPositions() {
+    const wrap = document.getElementById("assistant-cover");
+    const btn = document.getElementById("radial-button");
+    if (wrap) { wrap.classList.remove("pill-left"); wrap.style.left = ""; wrap.style.right = ""; wrap.style.top = ""; }
+    if (btn) { btn.style.left = ""; btn.style.right = ""; btn.style.top = ""; }
+    if (!document.body.classList.contains("player-expanded")) return;
+    const saved = coverPositions();
+    if (saved.assistant) { const p = clampCover(saved.assistant.x, saved.assistant.y); placeAssistant(p.x, p.y); }
+    if (saved.apps) { const p = clampCover(saved.apps.x, saved.apps.y); placeApps(p.x, p.y); }
+  }
+  let coverDrag = null;        // { name, el, offX, offY, last }
+  let coverEditTimer = null;
+  let coverEditStart = null;
+  let coverEditIcon = null;
+  let coverSwallow = false;    // click после жеста по значку или выхода из режима правки гасим
+  function setCoverEdit(on) {
+    if (on === document.body.classList.contains("cover-edit")) return;
+    document.body.classList.toggle("cover-edit", on);
+    if (on && typeof showToast === "function") showToast("Перетащите значок. Тап по фону — готово.", 2600);
+  }
+  function startCoverDrag(icon, x, y) {
+    const name = icon.id === "open-assistant" ? "assistant" : "apps";
+    const el = name === "assistant" ? document.getElementById("assistant-cover") : document.getElementById("radial-button");
+    if (!el) return;
+    const r = icon.getBoundingClientRect();
+    coverDrag = { name, el, offX: x - r.left, offY: y - r.top, sx: x, sy: y, last: null, moved: false };
+  }
+  document.addEventListener("pointerdown", event => {
+    coverSwallow = false;
+    if (event.button !== 0 || !document.body.classList.contains("player-expanded")) return;
+    const icon = event.target instanceof Element ? event.target.closest("#open-assistant, #radial-button") : null;
+    if (document.body.classList.contains("cover-edit")) {
+      if (icon) { startCoverDrag(icon, event.clientX, event.clientY); return; }
+      setCoverEdit(false);
+      coverSwallow = true;
+      return;
+    }
+    if (!icon) return;
+    coverEditStart = { x: event.clientX, y: event.clientY };
+    coverEditIcon = icon;
+    clearTimeout(coverEditTimer);
+    coverEditTimer = setTimeout(() => {
+      coverEditTimer = null;
+      coverSwallow = true;
+      setCoverEdit(true);
+      // Палец ещё на значке: перетаскивание начинается сразу после входа в режим правки.
+      if (coverEditIcon && coverEditStart) startCoverDrag(coverEditIcon, coverEditStart.x, coverEditStart.y);
+    }, COVER_EDIT_MS);
+  }, true);
+  document.addEventListener("pointermove", event => {
+    if (coverEditTimer && coverEditStart && Math.hypot(event.clientX - coverEditStart.x, event.clientY - coverEditStart.y) > 10) {
+      clearTimeout(coverEditTimer);
+      coverEditTimer = null;
+    }
+    if (!coverDrag) return;
+    if (!coverDrag.moved && Math.hypot(event.clientX - coverDrag.sx, event.clientY - coverDrag.sy) < 6) return;
+    coverDrag.moved = true;
+    const p = clampCover(event.clientX - coverDrag.offX, event.clientY - coverDrag.offY);
+    if (coverDrag.name === "assistant") placeAssistant(p.x, p.y); else placeApps(p.x, p.y);
+    coverDrag.last = p;
+  }, true);
+  function endCoverPointer() {
+    clearTimeout(coverEditTimer);
+    coverEditTimer = null;
+    if (!coverDrag) return;
+    if (coverDrag.moved && coverDrag.last) saveCoverPosition(coverDrag.name, coverDrag.last);
+    coverDrag = null;
+    coverSwallow = true;
+  }
+  document.addEventListener("pointerup", endCoverPointer, true);
+  document.addEventListener("pointercancel", endCoverPointer, true);
+  document.addEventListener("click", event => {
+    if (!coverSwallow) return;
+    coverSwallow = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }, true);
+  let coverWasExpanded = null;
+  new MutationObserver(() => {
+    const now = document.body.classList.contains("player-expanded");
+    if (now === coverWasExpanded) return;
+    coverWasExpanded = now;
+    if (!now) document.body.classList.remove("cover-edit");
+    applyCoverPositions();
+  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  window.addEventListener("resize", applyCoverPositions);
+  applyCoverPositions();
   function applyLook() {
     document.documentElement.dataset.style = cardStyleMode();
     const accent = ACCENTS.find(item => item[0] === accentMode());
