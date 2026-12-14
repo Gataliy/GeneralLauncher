@@ -4,7 +4,7 @@
 // команду климата, событие в Google-календаре, задачу в Google Tasks, ответ на письмо или удаление письма, факт для памяти, забытый факт или открытое приложение.
 // Из чата климат, обогревы, приложения, календарь, задачи, письма, память и напоминания выполняются сразу, в том числе окна, люк и шторка; багажник и замок ждут «Да» на экране. Ассистент предлагает цепочки шагов и греет машину заранее перед событием. Память хранится на этом устройстве (MEMORY_KEY) и вставляется в системный промпт
 // вместе со списком приложений магнитолы и сводкой привычек из журнала поездок (trips.js).
-// Команды и разговор: Groq, затем OpenAI (ключ OPENAI_KEY_KEY), затем GigaChat (ключ GIGA_KEY_KEY, если задан), затем резерв, затем Yandex (через облачную функцию). Поиск в интернете — действие web_search: Groq его предлагает, Gemini или встроенный поиск Groq выполняют, как выбрано в настройках.
+// Команды и разговор: Groq, затем OpenAI (ключ OPENAI_KEY_KEY), затем GigaChat (ключ GIGA_KEY_KEY, если задан), затем резерв, затем OpenRouter, затем Yandex (через облачную функцию). Поиск в интернете — действие web_search: Groq его предлагает, Gemini или встроенный поиск Groq выполняют, как выбрано в настройках.
 // «задача: …» в модель не уходит: задачу добавляет Google-хаб (window.googleHubAddTask, google-hub.js).
 // Команда климата уходит в очередь лаунчера (enqueueEnumCommand). Список команд совпадает с ALLOWED ниже.
 // Окна, люк, шторка, багажник и центральный замок: отдельный список CAR_ACTIONS (action.name = car_command). Окна, люк и шторка выполняются сразу.
@@ -38,6 +38,10 @@
   const DEFAULT_OPENAI_MODEL = "gpt-6-luna";   // ключ OpenAI уходит только на адреса api.openai.com
   const OPENAI_KEY_KEY = "generic_launcher_assistant_openai_key_v1";
   const OPENAI_MODEL_KEY = "generic_launcher_assistant_openai_model_v1";
+  const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";   // OpenRouter, OpenAI-совместимый адрес; ключ уходит только на openrouter.ai
+  const DEFAULT_OPENROUTER_MODEL = "openrouter/free";   // роутер бесплатных моделей: сам выбирает бесплатную модель под запрос, без списаний
+  const OPENROUTER_KEY_KEY = "generic_launcher_assistant_openrouter_key_v1";
+  const OPENROUTER_MODEL_KEY = "generic_launcher_assistant_openrouter_model_v1";
   // Названия моделей и список снятых с Groq берутся с GitHub (assistant/texts.json, поле models); без них — значения выше.
   function remoteModels() { return (window.assistantTexts && window.assistantTexts.models) || {}; }
   function mainDefaultModel() { return remoteModels().main || DEFAULT_MODEL; }
@@ -415,6 +419,7 @@
     SWITCH_ROW("assistant-use-openai", "OpenAI (ChatGPT)", "Если Groq не ответил") +
     SWITCH_ROW("assistant-use-giga", "GigaChat", "Если Groq и OpenAI не ответили") +
     SWITCH_ROW("assistant-use-backup", "Резервный провайдер", "Если не ответили Groq, OpenAI и GigaChat") +
+    SWITCH_ROW("assistant-use-openrouter", "OpenRouter", "После резервного провайдера, до Yandex") +
     SWITCH_ROW("assistant-use-yandex", "Yandex", "Последним, через облачную функцию") +
     '</div>' +
     '<div class="set-block"><h4 class="set-block-title">Думать и помогать заранее</h4>' +
@@ -438,6 +443,9 @@
       FIELD_ROW("Адрес", "https://…/chat/completions, только https", TEXT_FIELD("assistant-backup-url")) +
       FIELD_ROW("Ключ", "Уходит только на этот адрес", SECRET_FIELD("assistant-backup-key")) +
       FIELD_ROW("Модель", "По умолчанию " + backupDefaultModel(), TEXT_FIELD("assistant-backup-model"))) +
+    FOLD_BLOCK("OpenRouter", "openrouter",
+      FIELD_ROW("Ключ", "Начинается с sk-or-. Уходит только на openrouter.ai", SECRET_FIELD("assistant-openrouter-key")) +
+      FIELD_ROW("Модель", "По умолчанию " + DEFAULT_OPENROUTER_MODEL, TEXT_FIELD("assistant-openrouter-model", ' placeholder="' + DEFAULT_OPENROUTER_MODEL + '"'))) +
     FOLD_BLOCK("GigaChat", "giga",
       FIELD_ROW("Ключ авторизации", "Запасной, если Groq не ответил. Уходит только на адреса Сбера", SECRET_FIELD("assistant-giga-key"))) +
     FOLD_BLOCK("Yandex Cloud (через функцию)", "yandex",
@@ -534,7 +542,7 @@
       if (event.target.classList.contains("assistant-ahead-on")) { writeStored(AHEAD_KEY, event.target.checked ? "1" : "0"); setSettingsNote("Сохранено"); return; }
       if (event.target.classList.contains("assistant-mic-on")) { setMicOn(event.target.checked); return; }
       if (event.target.classList.contains("assistant-voice-on")) { setVoiceOn(event.target.checked); return; }
-      const switches = { "assistant-use-groq": "groq", "assistant-use-openai": "openai", "assistant-use-giga": "gigachat", "assistant-use-backup": "backup", "assistant-use-yandex": "yandex" };
+      const switches = { "assistant-use-groq": "groq", "assistant-use-openai": "openai", "assistant-use-giga": "gigachat", "assistant-use-backup": "backup", "assistant-use-openrouter": "openrouter", "assistant-use-yandex": "yandex" };
       const cls = Object.keys(switches).find(name => event.target.classList.contains(name));
       if (!cls) return;
       setProviderOn(switches[cls], event.target.checked);
@@ -552,6 +560,8 @@
       writeStored(BACKUP_MODEL_KEY, settingsRoot.querySelector(".assistant-backup-model").value.trim());
       writeStored(OPENAI_KEY_KEY, settingsRoot.querySelector(".assistant-openai-key").value.trim());
       writeStored(OPENAI_MODEL_KEY, settingsRoot.querySelector(".assistant-openai-model").value.trim());
+      writeStored(OPENROUTER_KEY_KEY, settingsRoot.querySelector(".assistant-openrouter-key").value.trim());
+      writeStored(OPENROUTER_MODEL_KEY, settingsRoot.querySelector(".assistant-openrouter-model").value.trim());
       writeStored(GIGA_KEY_KEY, settingsRoot.querySelector(".assistant-giga-key").value.trim());
       writeStored(YANDEX_URL_KEY, settingsRoot.querySelector(".assistant-yandex-url").value.trim());
       writeStored(YANDEX_SECRET_KEY, settingsRoot.querySelector(".assistant-yandex-secret").value.trim());
@@ -559,7 +569,7 @@
       writeStored(SEARCH_KEY, searchMode === "gemini" || searchMode === "groq" || searchMode === "openai" || searchMode === "yandex" || searchMode === "both" ? searchMode : "off");
       setMemory(settingsRoot.querySelector(".assistant-memory").value.split("\n"));
       updateFoldStates();
-      const gigaTalks = !!gigaKey() || yandexReady() || !!openaiKey();   // OpenAI, GigaChat или Yandex отвечают, если Groq не ответил
+      const gigaTalks = !!gigaKey() || yandexReady() || !!openaiKey() || !!openrouterKey();   // OpenAI, OpenRouter, GigaChat или Yandex отвечают, если Groq не ответил
       if (!readStored(KEY_KEY, "") && !readBackup() && !gigaTalks) setSettingsNote("Ключ удалён: ассистент не будет отвечать, пока ключ не задан.");
       else if (readStored(BACKUP_KEY_KEY, "") && !readBackup()) setSettingsNote("Сохранено. Резервный провайдер не включён: адрес должен начинаться с https://.");
       else if (readStored(SEARCH_KEY, searchDefault()) === "gemini" && !searchOn()) setSettingsNote("Поиск включён, но резервный провайдер — не Gemini: поиск не работает.");
@@ -576,6 +586,7 @@
     foldState("groq", readStored(KEY_KEY, "") ? "Задан" : "Не задан");
     foldState("backup", readStored(BACKUP_KEY_KEY, "") ? "Задан" : "Не задан");
     foldState("openai", openaiKey() ? "Задан" : "Не задан");
+    foldState("openrouter", openrouterKey() ? "Задан" : "Не задан");
     foldState("giga", gigaKey() ? "Задан" : "Не задан");
     foldState("yandex", yandexReady() ? "Задан" : "Не задан");
     foldState("search", readStored(SEARCH_KEY, searchDefault()) === "off" ? "Выключен" : "Включён");
@@ -590,6 +601,8 @@
     settingsRoot.querySelector(".assistant-backup-model").value = readStored(BACKUP_MODEL_KEY, backupDefaultModel());
     settingsRoot.querySelector(".assistant-openai-key").value = readStored(OPENAI_KEY_KEY, "");
     settingsRoot.querySelector(".assistant-openai-model").value = readStored(OPENAI_MODEL_KEY, openaiDefaultModel());
+    settingsRoot.querySelector(".assistant-openrouter-key").value = readStored(OPENROUTER_KEY_KEY, "");
+    settingsRoot.querySelector(".assistant-openrouter-model").value = readStored(OPENROUTER_MODEL_KEY, DEFAULT_OPENROUTER_MODEL);
     settingsRoot.querySelector(".assistant-giga-key").value = readStored(GIGA_KEY_KEY, "");
     settingsRoot.querySelector(".assistant-yandex-url").value = readStored(YANDEX_URL_KEY, "");
     settingsRoot.querySelector(".assistant-yandex-secret").value = readStored(YANDEX_SECRET_KEY, "");
@@ -598,6 +611,7 @@
     settingsRoot.querySelector(".assistant-use-openai").checked = !providerOff("openai");
     settingsRoot.querySelector(".assistant-use-giga").checked = !providerOff("gigachat");
     settingsRoot.querySelector(".assistant-use-backup").checked = !providerOff("backup");
+    settingsRoot.querySelector(".assistant-use-openrouter").checked = !providerOff("openrouter");
     settingsRoot.querySelector(".assistant-use-yandex").checked = !providerOff("yandex");
     settingsRoot.querySelector(".assistant-mic-on").checked = micOn();
     settingsRoot.querySelector(".assistant-voice-on").checked = voiceOn();
@@ -1286,6 +1300,8 @@
   function gigaKey() { return readStored(GIGA_KEY_KEY, "").trim().replace(/^Basic\s+/i, ""); }
   function openaiKey() { return readStored(OPENAI_KEY_KEY, "").trim(); }
   function openaiModel() { return readStored(OPENAI_MODEL_KEY, openaiDefaultModel()).trim() || openaiDefaultModel(); }
+  function openrouterKey() { return readStored(OPENROUTER_KEY_KEY, "").trim(); }
+  function openrouterModel() { return readStored(OPENROUTER_MODEL_KEY, DEFAULT_OPENROUTER_MODEL).trim() || DEFAULT_OPENROUTER_MODEL; }
   // «Думать дольше» включено по умолчанию; выключатель в настройках ассистента.
   function thinkLonger() { return readStored(THINK_KEY, "1") !== "0"; }
   const thinkRejected = new Set();   // модели, которые не приняли reasoning_effort (до перезапуска)
@@ -1706,7 +1722,7 @@
   // все фразы сначала у Groq. Поиск в интернете — отдельным действием web_search, а не порядком провайдеров.
   // Провайдер без ключа или без настроенного адреса в список не попадает; пустой список — ни одного ключа.
   function providerOrder() {
-    return ["groq", "openai", "gigachat", "backup", "yandex"].filter(hasProvider);
+    return ["groq", "openai", "gigachat", "backup", "openrouter", "yandex"].filter(hasProvider);
   }
 
   // Провайдер доступен, если у него есть ключ (и для резерва — настроенный адрес и модель).
@@ -1715,6 +1731,7 @@
     if (name === "groq") return !!readStored(KEY_KEY, "").trim();
     if (name === "openai") return !!openaiKey();
     if (name === "gigachat") return !!gigaKey();
+    if (name === "openrouter") return !!openrouterKey();
     if (name === "yandex") return yandexReady();
     return !!readBackup();
   }
@@ -1797,6 +1814,7 @@
         if (name === "groq") return await askModel(readStored(KEY_KEY, "").trim(), messages, stream, textOnly);
         if (name === "gigachat") return textOnly ? await askGigaPlain(messages, 0.3) : await askGigaChat(messages);
         if (name === "openai") return await callModel(OPENAI_URL, openaiModel(), openaiKey(), messages, stream, true, undefined, 0, textOnly);
+        if (name === "openrouter") return await callModel(OPENROUTER_URL, openrouterModel(), openrouterKey(), messages, stream, undefined, undefined, 0, textOnly);
         if (name === "yandex") return (await callYandexFunction({ action: "chat", messages })).text;
         const backup = readBackup();
         if (!backup) throw new Error("Резервный провайдер не задан");
