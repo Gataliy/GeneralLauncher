@@ -105,7 +105,7 @@
   const AHEAD_KEY = "generic_launcher_assistant_ahead_v1";       // греть машину заранее перед событием: "1" — да (по умолчанию), "0" — нет
   const REMINDERS_KEY = "generic_launcher_assistant_reminders_v1";
   const REMIND_MAX = 20;              // напоминаний одновременно
-  const CHAIN_MAX = 4;                // шагов в одном ответе (поле actions)
+  const CHAIN_MAX = 6;                // шагов в одном ответе (поле actions)
   const CONFIRM_TTL_MS = 5 * 60 * 1000; // карточку «Да/Нет» можно нажать в течение этого времени
   const THINK_TIMEOUT_MS = 30000;     // с режимом «думать дольше» ответ ждём дольше, чем REQUEST_TIMEOUT_MS
   const CALL_RETRY_WAIT_MS = [1000, 3000]; // при 429 и 5xx повторяем запрос дважды с короткой паузой: водитель не ждёт дольше
@@ -1878,7 +1878,9 @@
     if (parsed && typeof parsed === "object") {
       if (typeof parsed.reply !== "string") return { reply: "Не получилось разобрать ответ, попробуйте ещё раз.", action: null, actions: [] };
       const actions = requestedList(parsed);
-      return { reply: cutReply(parsed.reply), action: actions[0] || null, actions };
+      const extra = Array.isArray(parsed.actions) ? parsed.actions.length - CHAIN_MAX : 0;
+      const note = extra > 0 ? ` Отправлено действий: ${CHAIN_MAX} из ${parsed.actions.length}, остальные не отправлены.` : "";
+      return { reply: cutReply(parsed.reply) + note, action: actions[0] || null, actions };
     }
     if (cleaned.startsWith("{")) {
       const partial = cleaned.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)/);
@@ -2206,6 +2208,16 @@
     for (const step of current.actions || [current]) await runAction(step);
   }
 
+  // Итог команды из очереди: строка «Отправлено» меняется на итог по ответу машины.
+  function commandDone(entry, label) {
+    return status => {
+      const text = entry && entry.querySelector(".assistant-msg");
+      if (!text) return;
+      const head = status === "done" ? "Сделано" : status === "failed" ? "Не получилось" : "Машина не подтвердила";
+      text.textContent = head + ": " + label;
+    };
+  }
+
   // Выполняет действие из чата. Проверка повторяется здесь, перед отправкой.
   async function runAction(action) {
     if (action.kind === "climate") {
@@ -2215,8 +2227,8 @@
         return;
       }
       setHeatOptimistic(action.command);
-      enqueueEnumCommand(action.command, action.label);
-      addBubble("system", `Отправлено: ${action.label}`);
+      const sent = addBubble("system", `Отправлено: ${action.label}`);
+      enqueueEnumCommand(action.command, action.label, null, commandDone(sent, action.label));
       return;
     }
     if (action.kind === "car") {
@@ -2227,9 +2239,9 @@
       // Скорость проверяем перед отправкой, в момент выполнения.
       const refusal = carRefusal(action.command);
       if (refusal) { addBubble("system", refusal); return; }
-      enqueueEnumCommand(CAR_SEND.get(action.command) || action.command, action.label);
+      const sent = addBubble("system", `Отправлено: ${action.label}`);
+      enqueueEnumCommand(CAR_SEND.get(action.command) || action.command, action.label, null, commandDone(sent, action.label));
       syncCarState(action.command);
-      addBubble("system", `Отправлено: ${action.label}`);
       return;
     }
     if (action.kind === "music") {

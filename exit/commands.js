@@ -19,9 +19,12 @@ function pollCarState() {
   state.stateRequestTimer = setTimeout(clearStateRequest, COMMAND_WATCHDOG_MS);
 }
 
-function enqueueEnumCommand(command, label, coalesceKey = null) {
-  if (!bridge.available()) return;
-  const item = { command, label, coalesceKey, requestId: null, watchdog: null };
+function enqueueEnumCommand(command, label, coalesceKey = null, onDone = null) {
+  if (!bridge.available()) {
+    if (typeof onDone === "function") onDone("silent");
+    return;
+  }
+  const item = { command, label, coalesceKey, onDone, requestId: null, watchdog: null };
   if (coalesceKey) {
     const queuedIndex = state.commandQueue.findIndex(queued => queued.coalesceKey === coalesceKey);
     if (queuedIndex >= 0) state.commandQueue[queuedIndex] = item;
@@ -70,6 +73,10 @@ function finishEnumCommand(requestId, response = null) {
   if (!item || item.requestId !== requestId) return;
   clearTimeout(item.watchdog);
   state.commandInFlight = null;
+  if (typeof item.onDone === "function") {
+    const status = response ? (response.error ? "failed" : "done") : "silent";
+    try { item.onDone(status); } catch (error) { /* ошибка подписи не должна держать очередь */ }
+  }
   if (response?.error) showToast(noticeText("command_failed", "Команда не выполнена"));
   setTimeout(dispatchNextEnumCommand, 70);
   setTimeout(pollCarState, 350);
