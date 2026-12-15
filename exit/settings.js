@@ -28,6 +28,16 @@
   document.body.appendChild(sheet);
   const body = sheet.querySelector(".set-body");
   let tab = "look";
+  // Затухание краёв прокрутки: край гаснет, только если сверху или снизу есть скрытое содержимое.
+  function updateEdgeFades() {
+    const up = body.scrollTop > 0;
+    const down = body.scrollTop + body.clientHeight < body.scrollHeight - 1;
+    if (up) body.setAttribute("data-above", ""); else body.removeAttribute("data-above");
+    if (down) body.setAttribute("data-below", ""); else body.removeAttribute("data-below");
+  }
+  body.addEventListener("scroll", updateEdgeFades, { passive: true });
+  new MutationObserver(updateEdgeFades).observe(body, { childList: true, subtree: true });
+  if (typeof ResizeObserver === "function") new ResizeObserver(updateEdgeFades).observe(body);
 
   function themeChoice() {
     try { return localStorage.getItem("generic_launcher_theme_manual_v1") || "auto"; } catch (e) { return "auto"; }

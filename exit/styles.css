@@ -703,6 +703,10 @@ body.hw-edit .hw-hide { display: block; }
 .set-sheet { --set-btn: rgba(2, 6, 12, .94); --set-on: rgba(111, 195, 250, .18); --set-track: rgba(150, 190, 240, .32); --set-primary: #2f6fb4; --set-danger: #ff8a9a; }
 :root[data-theme="light"] .set-sheet { --set-btn: rgba(255, 255, 255, .8); --set-on: rgba(47, 111, 209, .12); --set-track: rgba(27, 38, 64, .22); --set-danger: #c2394f; }
 .set-body { overflow: auto; display: flex; flex-direction: column; min-height: 260px; }
+/* Затухание краёв: маска держится на месте, пока содержимое прокручивается. Состояние задаёт updateEdgeFades в settings.js. */
+.set-body[data-above]:not([data-below]) { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px); mask-image: linear-gradient(to bottom, transparent, #000 24px); }
+.set-body:not([data-above])[data-below] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
+.set-body[data-above][data-below] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 .set-note { margin: 0 2px 14px; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .set-block { margin: 0 0 14px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; }
 .set-block-title { margin: 12px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
