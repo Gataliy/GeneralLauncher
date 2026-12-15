@@ -2536,6 +2536,8 @@
     document.querySelectorAll(".av").forEach(el => {
       if (!el.closest(".assistant-notice-row")) el.classList.toggle("av-busy", !!on);   // аватары уведомлений не занимаем
     });
+    const open = document.getElementById("open-assistant");
+    if (open) open.classList.toggle("av-orbit", !!on);   // орбита вокруг кнопки только во время работы
   }
 
   // Окно чата открывает кнопка на вкладке «Ассистент» окна «Настройки» (settings.js) и значок обложки.

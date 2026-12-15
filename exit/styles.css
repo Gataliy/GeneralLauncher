@@ -28,14 +28,14 @@ button { color: inherit; }
 .dashboard { width: min(100%, 1920px); min-height: 100vh; margin: 0 auto; padding: calc(clamp(16px, 1.8vw, 30px) + var(--safe-top)) calc(clamp(16px, 1.8vw, 30px) + var(--safe-right)) calc(clamp(16px, 1.8vw, 30px) + var(--safe-bottom)) calc(clamp(16px, 1.8vw, 30px) + var(--safe-left)); display: grid; grid-template-rows: minmax(360px, 1fr) auto; gap: 12px; position: relative; }
 .hero { min-height: 0; position: relative; overflow: visible; isolation: isolate; }
 .hero-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0, 0, 0, .18), transparent 30%), linear-gradient(0deg, transparent 0%, rgba(0, 0, 0, .4) 26%, transparent 50%); }
-.hero-clock { flex: 0 0 auto; min-width: 0; min-height: 168px; padding: 23px 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border: 1px solid rgba(255, 255, 255, .16); border-radius: 33px; background: rgba(17, 17, 20, .74); backdrop-filter: blur(22px); box-shadow: 0 18px 50px rgba(0, 0, 0, .28); }
+.hero-clock { flex: 0 0 auto; min-width: 0; min-height: 168px; padding: 23px 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border: 1px solid rgba(255, 255, 255, .16); border-radius: 33px; background: rgba(17, 17, 20, .74); }
 .clock { font-size: clamp(48px, 5vw, 82px); font-weight: 350; line-height: .92; letter-spacing: -.065em; text-shadow: 0 3px 24px rgba(0, 0, 0, .45); }
 .date { margin-top: 12px; font-size: 18px; text-shadow: 0 2px 12px rgba(0, 0, 0, .65); }
 .date > span { display: block; }
 .date > span + span { margin-top: 2px; }
 .hero-bottom { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 15px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
 .hero-bottom::-webkit-scrollbar { display: none; }
-.weather-widget, .player-widget { border: 1px solid rgba(255, 255, 255, .16); border-radius: 33px; background: rgba(17, 17, 20, .74); backdrop-filter: blur(22px); box-shadow: 0 18px 50px rgba(0, 0, 0, .28); }
+.weather-widget, .player-widget { border: 1px solid rgba(255, 255, 255, .16); border-radius: 33px; background: rgba(17, 17, 20, .74); }
 .eyebrow { color: var(--muted); font-size: 11px; font-weight: 760; letter-spacing: .15em; }
 .hero-bottom .eyebrow { font-size: 17px; }
 
@@ -50,7 +50,7 @@ button { color: inherit; }
 @keyframes weather-spin { to { transform: rotate(360deg); } }
 
 .player-widget { flex: 1 0 480px; min-width: 0; width: auto; max-width: 930px; min-height: 168px; padding: 21px; display: flex; align-items: center; gap: 24px; }
-.album-art { width: 126px; height: 126px; flex: 0 0 auto; border-radius: 23px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: radial-gradient(circle at 68% 28%, var(--accent), transparent 28%), linear-gradient(145deg, #4c5045, #151517 68%); }
+.album-art { width: 126px; height: 126px; flex: 0 0 auto; border-radius: 23px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: linear-gradient(145deg, #4c5045, #151517 68%); }
 .album-art span { font-size: 33px; font-weight: 850; }
 .album-art.has-image { background-size: cover; background-position: center; }
 .album-art.has-image span { display: none; }
@@ -89,9 +89,9 @@ body.player-expanded .player-widget.expanded .source-controls { grid-column: 3; 
 @media (prefers-reduced-motion: reduce) { .tabs-glide.is-ready[data-dir] { transition: none; } }
 .action-slots { display: grid; grid-auto-flow: column; grid-auto-columns: 190px; justify-content: safe center; gap: 15px; overflow-x: auto; padding: 2px 1px 5px; scrollbar-width: none; }
 .action-slots::-webkit-scrollbar { display: none; }
-.action-slot { min-width: 190px; width: 190px; height: 171px; border: 1px solid var(--line); border-radius: 26px; padding: 18px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; position: relative; overflow: hidden; background: rgba(11, 22, 39, .92); backdrop-filter: blur(18px); box-shadow: 0 10px 28px rgba(0, 0, 0, .22); cursor: pointer; text-align: left; user-select: none; touch-action: manipulation; transition: transform .13s ease, border-color .18s ease, background .18s ease; }
+.action-slot { min-width: 190px; width: 190px; height: 171px; border: 1px solid var(--line); border-radius: 26px; padding: 18px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; position: relative; overflow: hidden; background: rgba(11, 22, 39, .92); cursor: pointer; text-align: left; user-select: none; touch-action: manipulation; transition: transform .13s ease, border-color .18s ease, background .18s ease; }
 .action-slot:active { transform: scale(.97); }
-.action-slot.running { border-color: rgba(216, 255, 69, .58); background: linear-gradient(145deg, rgba(216, 255, 69, .14), var(--surface) 58%); }
+.action-slot.running { border-color: rgba(216, 255, 69, .58); background: var(--surface); }
 .action-icon { width: 63px; height: 63px; border-radius: 18px; display: grid; place-items: center; overflow: hidden; background: var(--surface-soft); font-size: 29px; font-weight: 750; }
 .action-icon img { width: 72%; height: 72%; object-fit: contain; }
 /* Coloured icons: each kind of control has its own tint */
@@ -111,14 +111,14 @@ body.player-expanded .player-widget.expanded .source-controls { grid-column: 3; 
 .action-main span { display: block; margin-top: 7px; color: var(--muted); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .level-lamps { display: flex; gap: 7px; position: absolute; right: 17px; top: 17px; }
 .level-lamps i, .single-lamp { width: 11px; height: 11px; border-radius: 50%; background: #3d3d43; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .45); }
-.level-lamps i.on { background: var(--accent); box-shadow: 0 0 11px rgba(216, 255, 69, .8); }
-.action-slot.cool .level-lamps i.on { background: var(--blue); box-shadow: 0 0 11px rgba(121, 220, 255, .8); }
+.level-lamps i.on { background: var(--accent); box-shadow: none; }
+.action-slot.cool .level-lamps i.on { background: var(--blue); box-shadow: none; }
 .action-slot.has-level.warm .action-icon { color: #ffad7c; background: rgba(255, 142, 92, .12); }
 .action-slot.has-level.cool .action-icon { color: var(--blue); background: rgba(121, 220, 255, .12); }
 .single-lamp { position: absolute; right: 18px; top: 18px; }
-.action-slot.running .single-lamp { background: var(--accent); box-shadow: 0 0 11px rgba(216, 255, 69, .8); }
-.action-slot.state-on { border-color: rgba(216, 255, 69, .46); background: linear-gradient(145deg, rgba(216, 255, 69, .11), var(--surface) 62%); }
-.action-slot.state-on .single-lamp { background: var(--accent); box-shadow: 0 0 11px rgba(216, 255, 69, .8); }
+.action-slot.running .single-lamp { background: var(--accent); box-shadow: none; }
+.action-slot.state-on { border-color: rgba(216, 255, 69, .46); background: var(--surface); }
+.action-slot.state-on .single-lamp { background: var(--accent); box-shadow: none; }
 .empty-slot { border-style: dashed; background: rgba(255, 255, 255, .025); }
 .empty-slot .action-icon { color: var(--muted); font-size: 30px; }
 
@@ -266,7 +266,7 @@ body.player-expanded .player-widget.expanded .source-controls { grid-column: 3; 
 :root[data-theme="light"] * { text-shadow: none !important; }
 :root[data-theme="light"] .weather-widget, :root[data-theme="light"] .player-widget { background: rgba(255, 255, 255, .86); border-color: var(--line); }
 :root[data-theme="light"] .action-slot, :root[data-theme="light"] .app-tile { background: var(--surface); }
-:root[data-theme="light"] .action-slot.running, :root[data-theme="light"] .action-slot.state-on { background: linear-gradient(145deg, rgba(47, 111, 209, .10), var(--surface) 62%); }
+:root[data-theme="light"] .action-slot.running, :root[data-theme="light"] .action-slot.state-on { background: var(--surface); }
 :root[data-theme="light"] .empty-slot, :root[data-theme="light"] .picker-item { background: rgba(255, 255, 255, .6); }
 :root[data-theme="light"] .level-lamps i, :root[data-theme="light"] .single-lamp { background: #c5cad1; }
 :root[data-theme="light"] .level-lamps i.on, :root[data-theme="light"] .action-slot.running .single-lamp, :root[data-theme="light"] .action-slot.state-on .single-lamp { background: var(--accent); }
@@ -278,7 +278,7 @@ body.player-expanded .player-widget.expanded .source-controls { grid-column: 3; 
 :root[data-theme="light"] .picker-tabs button.active { background: rgba(47, 111, 209, .12); }
 :root[data-theme="light"] .action-slot, :root[data-theme="light"] .app-tile, :root[data-theme="light"] .picker-item { box-shadow: 0 6px 18px rgba(27, 38, 64, .09); }
 /* Light theme: clock card matches the weather and player cards; play button uses the accent. */
-:root[data-theme="light"] .hero-clock { background: rgba(255, 255, 255, .84); border-color: var(--line); color: var(--text); box-shadow: 0 18px 50px rgba(27, 38, 64, .12); }
+:root[data-theme="light"] .hero-clock { background: rgba(255, 255, 255, .84); border-color: var(--line); color: var(--text); box-shadow: 0 6px 18px rgba(27, 38, 64, .09); }
 :root[data-theme="light"] .hero-clock .date, :root[data-theme="light"] .hero-clock .date span { color: var(--muted); }
 :root[data-theme="light"] .player-controls .play { background: var(--accent); color: #ffffff; }
 
@@ -921,7 +921,7 @@ body.player-expanded .hero-bottom, body.player-expanded .hero-bottom.in-stage { 
 :root[data-theme="light"] .hw-cam strong { color: #c4661a; }
 
 /* Light theme: the cards' shadow is soft and light, so no dark band shows under the bottom row. */
-:root[data-theme="light"] .hero-clock, :root[data-theme="light"] .weather-widget, :root[data-theme="light"] .player-widget { box-shadow: 0 10px 30px rgba(20, 40, 70, .12) !important; }
+:root[data-theme="light"] .hero-clock, :root[data-theme="light"] .weather-widget, :root[data-theme="light"] .player-widget { box-shadow: 0 6px 18px rgba(27, 38, 64, .09) !important; }
 
 /* Navigation card: SVG turn icon, speed as a segmented bar. */
 .hw-turn svg { width: 44px; height: 44px; display: block; color: var(--accent); fill: currentColor; }
@@ -984,8 +984,8 @@ body.trip-sheet-open #trip-sheet { display: block; }
 :root[data-theme="dark"] .action-slot:not(.empty-slot) .action-icon, :root[data-theme="dark"] .action-slot:not(.empty-slot) .action-icon svg { color: #ffffff !important; }
 
 /* Уровни подогрева — оранжевые, уровни вентиляции — синие (в обеих темах). */
-:root .action-slot.has-level.warm .level-lamps i.on { background: #ff8e5c; box-shadow: 0 0 11px rgba(255, 142, 92, .8); }
-:root .action-slot.has-level.cool .level-lamps i.on { background: #79dcff; box-shadow: 0 0 11px rgba(121, 220, 255, .8); }
+:root .action-slot.has-level.warm .level-lamps i.on { background: #ff8e5c; box-shadow: none; }
+:root .action-slot.has-level.cool .level-lamps i.on { background: #79dcff; box-shadow: none; }
 :root[data-theme="light"] .action-slot.has-level.warm .level-lamps i.on { background: #ff7a3d; box-shadow: none; }
 :root[data-theme="light"] .action-slot.has-level.cool .level-lamps i.on { background: #2f9fd8; box-shadow: none; }
 
@@ -1539,7 +1539,7 @@ body:not(.player-expanded) #open-settings { transform: translateY(45px); }
 :root[data-theme="light"] .page-tabs button:not(.active), :root[data-theme="light"] .add-slot-button, :root[data-theme="light"] #open-settings, :root[data-theme="light"] .set-tabs button:not(.active) { background: rgba(255, 255, 255, .8) !important; }
 
 /* Heat toggles (steering wheel, windshield, rear window) light their lamp in the same orange as the seat heaters (1.2.515). */
-.action-slot.heat-slot.state-on .single-lamp { background: #ff8e5c; box-shadow: 0 0 11px rgba(255, 142, 92, .8); }
+.action-slot.heat-slot.state-on .single-lamp { background: #ff8e5c; box-shadow: none; }
 :root[data-theme="light"] .action-slot.heat-slot.state-on .single-lamp { background: #ff7a3d; box-shadow: none; }
 
 /* Fan slot (1.2.517): ten ticks along the bottom of the card, tap a tick to set that speed. */
@@ -1551,7 +1551,7 @@ body:not(.player-expanded) #open-settings { transform: translateY(45px); }
 :root[data-theme="light"] .fan-ticks i.on { background: #2f9fd8; }
 
 /* Fan slot lamp: lit while a speed is set, blue like the other cool slots. */
-.action-slot.has-fan.state-on .single-lamp { background: var(--blue); box-shadow: 0 0 11px rgba(121, 220, 255, .8); }
+.action-slot.has-fan.state-on .single-lamp { background: var(--blue); box-shadow: none; }
 :root[data-theme="light"] .action-slot.has-fan.state-on .single-lamp { background: #2f9fd8; box-shadow: none; }
 
 /* Slot long-press menu (Заменить / Переставить / Удалить) uses the same background as the clock and weather cards (1.2.519). */
@@ -1895,7 +1895,7 @@ body.player-expanded #open-assistant { display: flex; position: absolute; top: 0
 body.player-expanded #radial-button { display: flex; position: fixed; top: 52px; right: 20px; z-index: 72; width: 64px; height: 64px; padding: 0; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--accent); box-shadow: 0 8px 24px rgba(0, 0, 0, .2); cursor: pointer; }
 /* Светящееся кольцо, как у значка ассистента на обложке (без орбиты: внимание остаётся у ассистента). */
 #radial-button { --ring: var(--accent); }
-#radial-button::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid var(--ring); box-shadow: 0 0 14px var(--ring); pointer-events: none; animation: ring-pulse 2.4s ease-in-out infinite; }
+#radial-button::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid var(--ring); opacity: .7; pointer-events: none; }
 #radial-button svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; transition: transform .25s ease; }
 body.player-expanded #radial-menu { display: block; position: fixed; inset: 0; z-index: 72; pointer-events: none; }
 #radial-menu .radial-item { position: fixed; width: 64px; height: 64px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); display: flex; align-items: center; justify-content: center; overflow: hidden; font: inherit; font-size: 22px; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); cursor: pointer; pointer-events: none; transform: translate(-50%, -50%) scale(.6); opacity: 0; transition: transform .24s cubic-bezier(.2, .8, .2, 1), opacity .18s ease; }
@@ -1957,8 +1957,9 @@ body.av-low-volt .av-body { fill: #ff5a5a; }
 #open-assistant { --ring: var(--accent); }
 body.av-low-fuel #open-assistant { --ring: #ffb547; }
 body.av-low-volt #open-assistant { --ring: #ff5a5a; }
-#open-assistant::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid var(--ring); box-shadow: 0 0 14px var(--ring); pointer-events: none; animation: ring-pulse 2.4s ease-in-out infinite; }
-#open-assistant::after { content: ""; position: absolute; left: -22px; right: -22px; top: -8px; bottom: -8px; border-radius: 50%; border: 2px solid var(--ring); opacity: .55; pointer-events: none; transform: rotate(-20deg); animation: orbit-spin 9s linear infinite; }
+#open-assistant::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid var(--ring); opacity: .7; pointer-events: none; }
+#open-assistant::after { content: ""; display: none; position: absolute; left: -22px; right: -22px; top: -8px; bottom: -8px; border-radius: 50%; border: 2px solid var(--ring); opacity: .55; pointer-events: none; transform: rotate(-20deg); }
+#open-assistant.av-orbit::after { display: block; animation: orbit-spin 9s linear infinite; }
 @keyframes ring-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 @keyframes orbit-spin { from { transform: rotate(-20deg); } to { transform: rotate(340deg); } }
 @media (prefers-reduced-motion: reduce) { #open-assistant::before, #open-assistant::after { animation: none; } }
@@ -1974,7 +1975,7 @@ body.av-low-volt #open-assistant { --ring: #ff5a5a; }
 #hw-slot-apps { display: none; }
 /* The calendar and visualizer strips are empty in cover mode, but their home-layout cells would add columns to this row. */
 body.player-expanded #player-stage .hero-bottom.in-stage > #hw-slot-calendar, body.player-expanded #player-stage .hero-bottom.in-stage > #hw-slot-viz { display: none !important; }
-body.player-expanded #player-stage .hero-bottom.in-stage > #hw-slot-apps { grid-column: 4; grid-row: 1; box-sizing: border-box; height: 200px !important; min-height: 0 !important; max-height: 200px !important; min-width: 0; padding: 16px; align-self: stretch !important; border: 1px solid rgba(255, 255, 255, .16); border-radius: 33px; background: rgba(17, 17, 20, .74); backdrop-filter: blur(22px); box-shadow: 0 18px 50px rgba(0, 0, 0, .28); }
+body.player-expanded #player-stage .hero-bottom.in-stage > #hw-slot-apps { grid-column: 4; grid-row: 1; box-sizing: border-box; height: 200px !important; min-height: 0 !important; max-height: 200px !important; min-width: 0; padding: 16px; align-self: stretch !important; border: 1px solid rgba(255, 255, 255, .16); border-radius: 33px; background: rgba(17, 17, 20, .74); }
 :root[data-theme="light"] body.player-expanded #player-stage .hero-bottom.in-stage > #hw-slot-apps { background: rgba(255, 255, 255, .88) !important; border-color: rgba(31, 116, 184, .25) !important; box-shadow: 0 18px 50px rgba(20, 40, 70, .18) !important; }
 .home-apps { height: 100%; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; }
 .home-app { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 0; border-radius: 22px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--text); cursor: pointer; }
