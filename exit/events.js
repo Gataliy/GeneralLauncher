@@ -237,11 +237,6 @@ function probeTheme() {
     if (!found && themeFromPayload(value)) found = value;
   }
   if (found !== null && !themeFromEvent) applyTheme(found);
-  // Diagnostic: show once what the head unit returned, so the theme source can be checked on the car.
-  if (!window.__themeShown) {
-    window.__themeShown = true;
-    showToast("Тема от машины: " + (seen.length ? seen.join(", ") : "данных нет"), 8000);
-  }
 }
 setTimeout(probeTheme, 500);
 setInterval(probeTheme, 20_000);
