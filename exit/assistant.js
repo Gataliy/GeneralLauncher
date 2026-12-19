@@ -430,6 +430,8 @@
     SWITCH_ROW("assistant-mic-on", "Кнопка микрофона в чате", "Текст из микрофона попадает в поле ввода") +
     '<p class="set-block-note">Отправляете его кнопкой «Отправить». Если в чате пишет «Нет разрешения на микрофон», разрешите лаунчеру доступ к микрофону в настройках магнитолы.</p>' +
     '<p class="set-block-note assistant-mic-status"></p>' +
+    '<div class="set-actions"><button type="button" class="assistant-mic-test">Проверить микрофон</button></div>' +
+    '<p class="set-block-note assistant-mic-test-result"></p>' +
     SWITCH_ROW("assistant-voice-on", "Голосовой режим", "Распознанная речь сразу уходит ассистенту, ответ читается вслух. Нужен ключ OpenAI") +
     '</div>' +
     FOLD_BLOCK("Groq", "groq",
@@ -527,11 +529,34 @@
   let settingsRoot = null;
   function setSettingsNote(text) { if (settingsRoot) settingsRoot.querySelector(".assistant-settings-note").textContent = text; }
 
+  // Проверка того же доступа к микрофону, что нужен голосовому режиму. Поток сразу останавливается.
+  async function testMicrophone() {
+    const out = settingsRoot && settingsRoot.querySelector(".assistant-mic-test-result");
+    if (!out) return;
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+      out.textContent = "Лаунчер не видит микрофон: на этой магнитоле веб-страница не получает к нему доступ.";
+      return;
+    }
+    out.textContent = "Проверяю…";
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      out.textContent = "Микрофон доступен.";
+    } catch (error) {
+      const name = (error && error.name) || "неизвестная ошибка";
+      const detail = error && error.message ? " (" + error.message + ")" : "";
+      out.textContent = "Микрофон не отвечает: " + name + detail + ".";
+    } finally {
+      if (stream) stream.getTracks().forEach(track => track.stop());
+    }
+  }
+
   window.renderAssistantSettings = function renderAssistantSettings(container) {
     injectStyle();
     settingsRoot = container;
     container.innerHTML = SETTINGS_FORM;
     container.querySelector(".assistant-save").addEventListener("click", saveSettings);
+    container.querySelector(".assistant-mic-test").addEventListener("click", testMicrophone);
     container.querySelector(".assistant-summaries").addEventListener("click", event => {
       const button = event.target.closest ? event.target.closest(".assistant-summary-del") : null;
       if (button) removeSummary(Number(button.dataset.index));
