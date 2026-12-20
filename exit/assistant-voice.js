@@ -254,6 +254,33 @@
     if (stream) { stream.getTracks().forEach(track => track.stop()); stream = null; }
   }
 
+  // Индикатор уровня микрофона: только читаем сигнал, на выход ничего не выводим.
+  let meter = null;
+  function closeMeter() {
+    if (meter) { clearInterval(meter.timer); try { meter.ctx.close(); } catch (error) { /* уже закрыт */ } meter = null; }
+  }
+  function startMeter(s) {
+    closeMeter();
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(s).connect(analyser);
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      const data = new Uint8Array(analyser.fftSize);
+      const timer = setInterval(() => {
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; }
+        if (hooks && hooks.level) hooks.level(Math.sqrt(sum / data.length));
+      }, 120);
+      meter = { ctx, timer };
+      if (hooks && hooks.level) hooks.level(0);
+    } catch (error) { meter = null; }
+  }
+
   function stop() {
     const wasActive = active;
     active = false;
@@ -261,6 +288,8 @@
     if (dc) { try { dc.close(); } catch (error) { /* уже закрыт */ } dc = null; }
     if (pc) { try { pc.close(); } catch (error) { /* уже закрыт */ } pc = null; }
     stopTracks();
+    closeMeter();
+    if (hooks && hooks.level) hooks.level(null);
     if (audio) { audio.pause(); audio.srcObject = null; }
     if (wasActive && hooks) hooks.listening(false);
   }
@@ -285,6 +314,7 @@
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       if (!active) { stopTracks(); return; }   // чат закрыли, пока спрашивали доступ к микрофону
 
+      startMeter(stream);
       pc = new RTCPeerConnection();
       pc.ontrack = (event) => {
         if (!audio) {

@@ -281,6 +281,8 @@
   .assistant-entry.from-user > .assistant-del { align-self: flex-end; }
   :root[data-theme="light"] .assistant-del { color: #b03a2e; }
   .assistant-note { margin: 0; min-height: 18px; color: var(--muted); font-size: 14px; }
+  .assistant-level { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .assistant-level i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left center; transform: scaleX(0); transition: transform 120ms linear; }
   .assistant-notice-row { display: flex; align-items: flex-start; gap: 8px; max-width: 88%; align-self: flex-start; }
   .assistant-notice-row.wide { width: 100%; max-width: 100%; }
   .assistant-notice-row.wide .assistant-notice { flex: 1 1 auto; }
@@ -496,7 +498,8 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></button>' +
       '<button type="submit" class="assistant-send" aria-label="Отправить" title="Отправить">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg></button><button type="button" class="assistant-clear" aria-label="Очистить чат" title="Очистить чат">Очистить чат</button></form>' +
-      '<p class="assistant-note"></p></div>';
+      '<p class="assistant-note"></p>' +
+      '<div class="assistant-level" aria-hidden="true" hidden><i></i></div></div>';
     sheet.querySelector(".assistant-close").addEventListener("click", () => { stopListening(); sheet.hidden = true; });
     sheet.querySelector(".assistant-clear").addEventListener("click", clearChat);
     // Закрытие по подложке, как у плейлиста.
@@ -668,6 +671,57 @@
   }
 
   function setNote(text) { sheet.querySelector(".assistant-note").textContent = text; }
+  // Полоска уровня и для встроенного распознавания: отдельный поток микрофона, только для чтения сигнала.
+  // Нет доступа или анализатора: распознавание работает как раньше, без полоски.
+  let levelRun = null;
+  function stopLevel() {
+    if (levelRun) levelRun.stop();
+    levelRun = null;
+    setLevel(null);
+  }
+  function startLevel() {
+    stopLevel();
+    try {
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return;
+      const run = {
+        done: false, stream: null, ctx: null, timer: null,
+        stop() {
+          this.done = true;
+          clearInterval(this.timer);
+          try { if (this.ctx) this.ctx.close(); } catch (error) { /* уже закрыт */ }
+          if (this.stream) this.stream.getTracks().forEach(track => track.stop());
+        }
+      };
+      levelRun = run;
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+        if (run.done) { stream.getTracks().forEach(track => track.stop()); return; }
+        run.stream = stream;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          run.ctx = new AudioCtx();
+          const analyser = run.ctx.createAnalyser();
+          analyser.fftSize = 512;
+          run.ctx.createMediaStreamSource(stream).connect(analyser);
+          if (run.ctx.state === "suspended") run.ctx.resume().catch(() => {});
+          const data = new Uint8Array(analyser.fftSize);
+          run.timer = setInterval(() => {
+            analyser.getByteTimeDomainData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; }
+            setLevel(Math.sqrt(sum / data.length));
+          }, 120);
+          setLevel(0);
+        } catch (error) { /* без полоски распознавание продолжает работать */ }
+      }).catch(() => { /* нет доступа к микрофону для полоски: распознавание не трогаем */ });
+    } catch (error) { /* без полоски */ }
+  }
+  // value: уровень 0…1 или null, чтобы спрятать полоску.
+  function setLevel(value) {
+    const bar = sheet.querySelector(".assistant-level");
+    if (!bar) return;
+    bar.hidden = value === null;
+    bar.firstElementChild.style.transform = "scaleX(" + Math.min(1, (value || 0) * 4).toFixed(3) + ")";
+  }
 
   // Очистка чата: убирает реплики и карточки из окна и контекст, который уходит модели. Память и настройки не трогает.
   function clearChat() {
@@ -3128,6 +3182,7 @@
 
   function stopListening() {
     if (window.assistantVoice && window.assistantVoice.isActive()) window.assistantVoice.stop();
+    stopLevel();
     if (!recognizer) return;
     const current = recognizer;
     recognizer = null;
@@ -3171,14 +3226,16 @@
     };
     rec.onend = () => {
       if (recognizer === rec) recognizer = null;
+      stopLevel();
       setListening(false);
       if (!failed) setNote(heard ? "" : "Ничего не расслышал.");
     };
     recognizer = rec;
     setListening(true);
     setNote("Говорите. Нажмите микрофон ещё раз, чтобы остановить.");
-    try { rec.start(); } catch (error) {
+    try { rec.start(); startLevel(); } catch (error) {
       recognizer = null;
+      stopLevel();
       setListening(false);
       setNote("Голосовой ввод не запустился.");
     }
@@ -3189,6 +3246,7 @@
     ask: text => ask(text),
     openaiKey: () => openaiKey(),
     note: text => { ensureSheet(); setNote(text); },
+    level: value => { if (sheet) setLevel(value); },
     listening: on => { ensureSheet(); setListening(on); },
     lastReply: () => {
       const items = sheet ? sheet.querySelectorAll(".assistant-msg.assistant") : [];
