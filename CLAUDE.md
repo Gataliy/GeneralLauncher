@@ -8,6 +8,7 @@
 - Ассистент — `exit/assistant.js`. Навигация и HUD — `exit/tiggo.js`. Камеры — `exit/camera-alerts.js`. Полоса радара — `exit/tracktoast.js`.
 - `exit/manifest.json` — версия приложения.
 - `bundle.json` — сборка: тексты файлов из `order`. Файла `markup.js` в репозитории нет, но бандл его требует, поэтому ключ `markup.js` не трогаем.
+- `bundle.json.sig` — подпись `bundle.json` (ECDSA P-256), создаётся при выпуске. Проверяется в `exit/update.js`.
 
 ## Проверка перед коммитом
 
@@ -22,10 +23,11 @@
 1. Поднять `version` в `exit/manifest.json`.
 2. Заменить `?v=СТАРАЯ` на `?v=НОВАЯ` во всех ссылках `exit/index.html`.
 3. В `bundle.json` обновить `version` и тексты изменённых файлов (`JSON.stringify` и перевод строки в конце). `markup.js` не трогать.
-4. `node --check exit/*.js`.
-5. Скан добавленных строк на ключи: `AQVN`, `gsk_`, `AIza`, `sk-`, `y0_`, блоки PEM.
-6. Коммит: заголовок «X.Y.Z: суть по-русски», трейлеры `Co-Authored-By` и `Claude-Session`.
-7. `git push origin main`, затем `git ls-remote origin refs/heads/main`, сверить с HEAD.
+4. Подписать `bundle.json`: `node <путь к sign-bundle.mjs> <файл закрытого ключа вне репозитория> bundle.json`. Получится `bundle.json.sig`. Подписывать после последней правки `bundle.json`: любая правка после подписи делает подпись неверной. Инструмент и закрытый ключ лежат на машине владельца, не в репозитории и не в чате. Выпуск без `bundle.json.sig` и без открытого ключа в `exit/update.js` (`UPDATE_PUBLIC_KEY_JWK` не `null`) запрещён: машины перестанут обновляться.
+5. `node --check exit/*.js`.
+6. Скан добавленных строк на ключи: `AQVN`, `gsk_`, `AIza`, `sk-`, `y0_`, блоки PEM.
+7. Коммит: заголовок «X.Y.Z: суть по-русски», трейлеры `Co-Authored-By` и `Claude-Session`. В коммит входят `bundle.json` и `bundle.json.sig`.
+8. `git push origin main`, затем `git ls-remote origin refs/heads/main`, сверить с HEAD.
 
 ## Коммиты и пуш
 
@@ -35,6 +37,7 @@
 
 - Ключи (Groq, Gemini, Yandex) не печатаем и не отправляем в чат. В репозитории их быть не должно.
 - Облачная функция Яндекса в репозиторий не входит. Адрес и секрет хранятся в настройках ассистента.
+- Закрытый ключ подписи обновлений хранится вне репозитория и не попадает в чат. В репозитории лежит только открытый ключ в `exit/update.js`.
 
 ## Правки
 
