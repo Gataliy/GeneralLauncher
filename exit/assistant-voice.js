@@ -307,7 +307,12 @@
         body: offer.sdp,
         headers: { Authorization: "Bearer " + secret.value, "Content-Type": "application/sdp" }
       });
-      if (!sdpResponse.ok) throw new Error("канал не открылся");
+      if (!sdpResponse.ok) {
+        const body = await sdpResponse.text().catch(() => "");
+        let detail = body;
+        try { const parsed = JSON.parse(body); detail = (parsed.error && parsed.error.message) || body; } catch (e) { /* ответ не JSON */ }
+        throw new Error("канал не открылся (код " + sdpResponse.status + (detail ? ": " + String(detail).slice(0, 200) : "") + ")");
+      }
       await pc.setRemoteDescription({ type: "answer", sdp: await sdpResponse.text() });
     } catch (error) {
       note("Голос не подключился: " + (error && error.message ? error.message : "ошибка"));

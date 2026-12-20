@@ -432,6 +432,7 @@
     '<p class="set-block-note assistant-mic-status"></p>' +
     '<div class="set-actions"><button type="button" class="assistant-mic-test">Проверить микрофон</button></div>' +
     '<p class="set-block-note assistant-mic-test-result"></p>' +
+    '<p class="set-block-note assistant-openai-test-result"></p>' +
     SWITCH_ROW("assistant-voice-on", "Голосовой режим", "Распознанная речь сразу уходит ассистенту, ответ читается вслух. Нужен ключ OpenAI") +
     '</div>' +
     FOLD_BLOCK("Groq", "groq",
@@ -529,6 +530,23 @@
   let settingsRoot = null;
   function setSettingsNote(text) { if (settingsRoot) settingsRoot.querySelector(".assistant-settings-note").textContent = text; }
 
+  // Связь с OpenAI: запрос списка моделей с ключом из настроек. Ключ не выводится, только статус.
+  async function checkOpenAi() {
+    const out = settingsRoot && settingsRoot.querySelector(".assistant-openai-test-result");
+    if (!out) return;
+    const key = openaiKey();
+    if (!key) { out.textContent = "OpenAI: ключ не задан, связь не проверялась."; return; }
+    out.textContent = "OpenAI: проверяю связь…";
+    try {
+      const response = await fetch("https://api.openai.com/v1/models", { headers: { Authorization: "Bearer " + key } });
+      if (response.ok) out.textContent = "OpenAI: связь есть, ключ принят.";
+      else if (response.status === 401) out.textContent = "OpenAI: ключ не принят (401). Проверьте ключ в настройках.";
+      else out.textContent = "OpenAI: ответ " + response.status + ". Доступ закрыт или ограничен.";
+    } catch (error) {
+      out.textContent = "OpenAI: связи нет или запрос заблокирован (" + ((error && error.message) || "сетевая ошибка") + ").";
+    }
+  }
+
   // Проверка того же доступа к микрофону, что нужен голосовому режиму. Поток сразу останавливается.
   async function testMicrophone() {
     const out = settingsRoot && settingsRoot.querySelector(".assistant-mic-test-result");
@@ -556,7 +574,7 @@
     settingsRoot = container;
     container.innerHTML = SETTINGS_FORM;
     container.querySelector(".assistant-save").addEventListener("click", saveSettings);
-    container.querySelector(".assistant-mic-test").addEventListener("click", testMicrophone);
+    container.querySelector(".assistant-mic-test").addEventListener("click", () => { testMicrophone(); checkOpenAi(); });
     container.querySelector(".assistant-summaries").addEventListener("click", event => {
       const button = event.target.closest ? event.target.closest(".assistant-summary-del") : null;
       if (button) removeSummary(Number(button.dataset.index));
