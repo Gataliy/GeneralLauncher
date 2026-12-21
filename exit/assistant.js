@@ -3264,6 +3264,7 @@
   window.assistantVoiceHooks = {
     ask: text => ask(text),
     openaiKey: () => openaiKey(),
+    groqKey: () => readStored(KEY_KEY, ""),
     note: text => { ensureSheet(); setNote(text); },
     level: value => { if (sheet) setLevel(value); },
     listening: on => { ensureSheet(); setListening(on); },

@@ -1,6 +1,7 @@
 // Голосовой режим ассистента: разговор через OpenAI Realtime (WebRTC).
 // Речь с микрофона распознаёт Realtime, фраза уходит в ask() ассистента тем же путём, что и текст,
 // поэтому команды и подтверждения работают как обычно. Ответ читает голос Realtime.
+// Если Realtime не подключился, а ключ Groq задан, фраза распознаётся через Groq (запасной вариант).
 // У Realtime нет инструментов: команды машины выполняет только лаунчер.
 (function () {
   "use strict";
@@ -12,6 +13,7 @@
 
   let pc = null, dc = null, stream = null, audio = null;
   let active = false, busy = false, hooks = null;
+  let groqRecorder = null, groqStream = null, groqChunks = [];
 
   function available() {
     return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.RTCPeerConnection);
@@ -281,7 +283,103 @@
     } catch (error) { meter = null; }
   }
 
+  // Запасной вариант: Groq. Фраза записывается, Whisper распознаёт её, ответ ассистента озвучивает браузер.
+  // Groq не озвучивает русский, поэтому речь выводит синтез браузера (ru-RU).
+  const GROQ_TRANSCRIBE_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
+  const GROQ_MODEL = "whisper-large-v3-turbo";
+
+  function reasonNote(reason, text) { return reason ? reason + ". " + text : text; }
+
+  function groqReleaseMic() {
+    if (groqStream) { groqStream.getTracks().forEach(track => track.stop()); groqStream = null; }
+  }
+
+  // Отмена без отправки: запись выбрасывается, микрофон освобождается.
+  function groqCancel() {
+    const recorder = groqRecorder;
+    groqRecorder = null;
+    groqChunks = [];
+    if (recorder) {
+      recorder.onstop = null;
+      if (recorder.state !== "inactive") { try { recorder.stop(); } catch (error) { /* уже остановлен */ } }
+      if (hooks) hooks.listening(false);
+    }
+    groqReleaseMic();
+  }
+
+  function groqStopRecording() {
+    if (groqRecorder && groqRecorder.state !== "inactive") groqRecorder.stop();
+  }
+
+  async function groqTranscribe(blob, key) {
+    const form = new FormData();
+    form.append("file", blob, "phrase.webm");
+    form.append("model", GROQ_MODEL);
+    form.append("language", "ru");
+    form.append("response_format", "json");
+    const response = await fetch(GROQ_TRANSCRIBE_URL, { method: "POST", headers: { Authorization: "Bearer " + key }, body: form });
+    if (!response.ok) {
+      const failure = new Error("распознавание не сработало");
+      failure.status = response.status;
+      throw failure;
+    }
+    const data = await response.json();
+    return String(data.text || "").trim();
+  }
+
+  function groqSpeak(text) {
+    if (!text || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") return;
+    try {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "ru-RU";
+      window.speechSynthesis.speak(utterance);
+    } catch (error) { /* синтез речи недоступен: ответ остаётся в чате */ }
+  }
+
+  async function groqFinish(key, mime) {
+    const blob = new Blob(groqChunks, { type: mime || "audio/webm" });
+    groqChunks = [];
+    note("Распознаю…");
+    try {
+      const text = await groqTranscribe(blob, key);
+      if (!text) { note("Ничего не расслышал."); return; }
+      note("Думаю…");
+      await hooks.ask(text);
+      groqSpeak(plain(hooks.lastReply()));
+      note("");
+    } catch (error) {
+      note("Распознавание не сработало" + (error.status ? " (код " + error.status + ")" : "") + ".");
+    } finally {
+      groqRecorder = null;
+      groqReleaseMic();
+      if (hooks) hooks.listening(false);
+    }
+  }
+
+  async function groqStart(h, reason) {
+    hooks = h;
+    if (!window.MediaRecorder || !navigator.mediaDevices) { note(reasonNote(reason, "Запись голоса на этой магнитоле недоступна.")); return; }
+    const key = h.groqKey();
+    let mic;
+    try {
+      mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (error) {
+      note(reasonNote(reason, "Нет доступа к микрофону."));
+      return;
+    }
+    groqStream = mic;
+    groqChunks = [];
+    const recorder = new MediaRecorder(mic);
+    groqRecorder = recorder;
+    recorder.ondataavailable = event => { if (event.data && event.data.size) groqChunks.push(event.data); };
+    recorder.onstop = () => groqFinish(key, recorder.mimeType);
+    recorder.start();
+    h.listening(true);
+    note(reasonNote(reason, "Говорите через Groq. Нажмите ещё раз, чтобы отправить."));
+  }
+
   function stop() {
+    groqCancel();
     const wasActive = active;
     active = false;
     busy = false;
@@ -298,6 +396,7 @@
   function connectFailText(error) {
     const message = error && error.message ? String(error.message) : "";
     if ((error && error.status === 401) || /код 401/.test(message)) return "Не удалось подключиться: ключ не принят (401)";
+    if ((error && error.status === 429) || /код 429/.test(message)) return "Не удалось подключиться: на счёте OpenAI закончились средства";
     if (error && error.name === "TypeError") return "Не удалось подключиться: нет сети на головном устройстве";
     return "Не удалось подключиться: " + (message || "ошибка");
   }
@@ -306,7 +405,10 @@
     hooks = h;
     if (!available()) { note("На этой магнитоле голосовой режим недоступен: нет доступа к микрофону."); return; }
     const key = h.openaiKey();
-    if (!key) { note("Укажите ключ OpenAI во вкладке «Ассистент» в Настройках."); return; }
+    if (!key) {
+      if (h.groqKey && h.groqKey()) { await groqStart(h, "Ключ OpenAI не задан"); return; }
+      note("Укажите ключ OpenAI во вкладке «Ассистент» в Настройках."); return;
+    }
     active = true;
     h.listening(true);
     note("Подключаюсь…");
@@ -357,12 +459,15 @@
       }
       await pc.setRemoteDescription({ type: "answer", sdp: await sdpResponse.text() });
     } catch (error) {
-      note(connectFailText(error));
+      const reason = connectFailText(error);
       stop();
+      if (h.groqKey && h.groqKey()) { await groqStart(h, reason); return; }
+      note(reason);
     }
   }
 
   function toggle(h) {
+    if (groqRecorder) { groqStopRecording(); return; }
     if (active) { stop(); note(""); return; }
     start(h);
   }
@@ -379,5 +484,5 @@
     return { ok: response.ok, status: response.status, message: String(message).slice(0, 160) };
   }
 
-  window.assistantVoice = { toggle, stop, isActive: () => active, checkKey };
+  window.assistantVoice = { toggle, stop, isActive: () => active || !!groqRecorder, checkKey };
 })();
