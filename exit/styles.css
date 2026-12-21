@@ -1807,7 +1807,7 @@ body:not(.player-expanded) .hero { padding-top: 26px !important; }
 .viz-chooser-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .viz-chooser-grid button { display: flex; align-items: center; gap: 18px; min-height: 76px; padding: 12px 16px; border-radius: 20px; border: 1px solid #243247; background: #0d131c; color: #e8edf3; font-size: 22px; text-align: left; cursor: pointer; }
 .viz-thumb { flex: 0 0 120px; height: 60px; border-radius: 12px; background: #0a1220; display: grid; place-items: center; overflow: hidden; }
-.viz-thumb svg { width: 100%; height: 100%; display: block; }
+.viz-thumb svg { width: 100%; height: 100%; display: block; color: var(--accent); }
 .viz-name { flex: 1; }
 .viz-chooser-grid button.on { border-color: #6fc3fa; background: rgba(111, 195, 250, .16); }
 .viz-chooser-note { margin: 18px 4px 0; font-size: 16px; color: #8fa0b8; }
