@@ -327,13 +327,90 @@
     return String(data.text || "").trim();
   }
 
-  function groqSpeak(text) {
-    if (!text || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") return;
+  // Озвучка ответа по настройке «Голос ответа»: браузер, Gemini или Яндекс. Возвращает текст проблемы или null.
+  // Ошибка озвучки не мешает: ответ остаётся в чате.
+  const GEMINI_TTS_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-tts:generateContent";
+  const GEMINI_VOICE = "Kore";
+  const YANDEX_TTS_URL = "https://tts.api.cloud.yandex.net/speech/v1/tts:synthesize";
+  const YANDEX_VOICE = "alena";
+
+  function browserSpeak(text) {
+    if (!text || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") return null;
     try {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "ru-RU";
       window.speechSynthesis.speak(utterance);
-    } catch (error) { /* синтез речи недоступен: ответ остаётся в чате */ }
+      return null;
+    } catch (error) {
+      return "Синтез речи на этой магнитоле не сработал.";
+    }
+  }
+
+  function base64ToBytes(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  // Gemini отдаёт голый PCM 16 бит, 24 кГц: перед проигрыванием к нему добавляется заголовок WAV.
+  function wavFromPcm16(pcm, rate) {
+    const header = new DataView(new ArrayBuffer(44));
+    const text = (offset, s) => { for (let i = 0; i < s.length; i++) header.setUint8(offset + i, s.charCodeAt(i)); };
+    text(0, "RIFF"); header.setUint32(4, 36 + pcm.length, true); text(8, "WAVE");
+    text(12, "fmt "); header.setUint32(16, 16, true); header.setUint16(20, 1, true); header.setUint16(22, 1, true);
+    header.setUint32(24, rate, true); header.setUint32(28, rate * 2, true); header.setUint16(32, 2, true); header.setUint16(34, 16, true);
+    text(36, "data"); header.setUint32(40, pcm.length, true);
+    return new Blob([header, pcm], { type: "audio/wav" });
+  }
+
+  function playBlob(blob) {
+    const url = URL.createObjectURL(blob);
+    const player = new Audio(url);
+    player.onended = () => URL.revokeObjectURL(url);
+    return player.play().then(() => null, () => "Не удалось воспроизвести озвучку.");
+  }
+
+  async function geminiSpeak(text) {
+    const key = hooks.geminiVoiceKey();
+    if (!key) return "Ключ Gemini для озвучки не задан.";
+    const response = await fetch(GEMINI_TTS_URL, {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: text }] }],
+        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_VOICE } } } }
+      })
+    });
+    if (!response.ok) return "Озвучка Gemini не сработала (код " + response.status + ").";
+    const data = await response.json();
+    const part = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0];
+    if (!part || !part.inlineData || !part.inlineData.data) return "Озвучка Gemini вернула пустой ответ.";
+    return playBlob(wavFromPcm16(base64ToBytes(part.inlineData.data), 24000));
+  }
+
+  async function yandexSpeak(text) {
+    const key = hooks.yandexVoiceKey();
+    if (!key) return "Ключ SpeechKit для озвучки не задан.";
+    const response = await fetch(YANDEX_TTS_URL, {
+      method: "POST",
+      headers: { Authorization: "Api-Key " + key, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ text: text, lang: "ru-RU", voice: YANDEX_VOICE, format: "oggopus" })
+    });
+    if (!response.ok) return "Озвучка Яндекса не сработала (код " + response.status + ").";
+    return playBlob(await response.blob());
+  }
+
+  async function groqSpeak(text) {
+    if (!text) return null;
+    const mode = hooks.voiceOut ? hooks.voiceOut() : "browser";
+    try {
+      if (mode === "gemini") return await geminiSpeak(text);
+      if (mode === "yandex") return await yandexSpeak(text);
+      return browserSpeak(text);
+    } catch (error) {
+      return "Озвучка не сработала: нет сети или доступа.";
+    }
   }
 
   async function groqFinish(key, mime) {
@@ -345,8 +422,9 @@
       if (!text) { note("Ничего не расслышал."); return; }
       note("Думаю…");
       await hooks.ask(text);
-      groqSpeak(plain(hooks.lastReply()));
-      note("");
+      note("Озвучиваю…");
+      const problem = await groqSpeak(plain(hooks.lastReply()));
+      note(problem || "");
     } catch (error) {
       note("Распознавание не сработало" + (error.status ? " (код " + error.status + ")" : "") + ".");
     } finally {

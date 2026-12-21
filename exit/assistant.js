@@ -78,6 +78,9 @@
   const SEARCH_GROQ_MODEL = "openai/gpt-oss-120b";              // у этой модели Groq есть встроенный browser_search
   const GEMINI_HOST = "https://generativelanguage.googleapis.com/";
   const SEARCH_TIMEOUT_MS = 25000;                             // поиск и ответ по его результатам дольше обычного запроса
+  const VOICE_OUT_KEY = "generic_launcher_assistant_voice_out_v1";                 // озвучка запасного голоса: browser, gemini или yandex
+  const VOICE_GEMINI_KEY_KEY = "generic_launcher_assistant_voice_gemini_key_v1";   // ключ Gemini для озвучки: уходит только на generativelanguage.googleapis.com
+  const VOICE_YANDEX_KEY_KEY = "generic_launcher_assistant_voice_yandex_key_v1";   // ключ SpeechKit для озвучки: уходит только на адреса Яндекса
   const YANDEX_URL_KEY = "generic_launcher_assistant_yandex_url_v1";       // адрес облачной функции-посредника Yandex (только https)
   const YANDEX_SECRET_KEY = "generic_launcher_assistant_yandex_secret_v1";  // общий секрет функции: уходит только на её адрес
   const MEMORY_KEY = "generic_launcher_assistant_memory_v1";
@@ -456,6 +459,10 @@
     FOLD_BLOCK("Yandex Cloud (через функцию)", "yandex",
       FIELD_ROW("Адрес функции", "https://…, только https", TEXT_FIELD("assistant-yandex-url")) +
       FIELD_ROW("Секрет функции", "Уходит только на адрес функции", SECRET_FIELD("assistant-yandex-secret"))) +
+    FOLD_BLOCK("Голос ответа", "voice",
+      FIELD_ROW("Озвучка", "Для запасного голоса через Groq. Голос Realtime не меняется", '<select class="assistant-voice-out"><option value="browser">Браузер</option><option value="gemini">Gemini</option><option value="yandex">Яндекс</option></select>') +
+      FIELD_ROW("Ключ Gemini", "Для озвучки Gemini. Уходит только на generativelanguage.googleapis.com", SECRET_FIELD("assistant-voice-gemini-key")) +
+      FIELD_ROW("Ключ SpeechKit", "Для озвучки Яндексом. Уходит только на адреса Яндекса", SECRET_FIELD("assistant-voice-yandex-key"))) +
     FOLD_BLOCK("Поиск и память", "search",
       FIELD_ROW("Поиск в интернете", "Для вопросов о новостях, ценах и фактах", '<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option><option value="groq">Groq (встроенный поиск, ключ Groq)</option><option value="openai">OpenAI (встроенный поиск, ключ OpenAI)</option><option value="both">Groq и ChatGPT вместе (объединить ответы)</option><option value="yandex">Yandex Search API (через функцию)</option></select>') +
       FIELD_ROW("Что ассистент помнит", "По одной записи в строке", '<textarea class="assistant-memory" rows="4"></textarea>') +
@@ -621,6 +628,9 @@
       writeStored(GIGA_KEY_KEY, settingsRoot.querySelector(".assistant-giga-key").value.trim());
       writeStored(YANDEX_URL_KEY, settingsRoot.querySelector(".assistant-yandex-url").value.trim());
       writeStored(YANDEX_SECRET_KEY, settingsRoot.querySelector(".assistant-yandex-secret").value.trim());
+      writeStored(VOICE_OUT_KEY, settingsRoot.querySelector(".assistant-voice-out").value);
+      writeStored(VOICE_GEMINI_KEY_KEY, settingsRoot.querySelector(".assistant-voice-gemini-key").value.trim());
+      writeStored(VOICE_YANDEX_KEY_KEY, settingsRoot.querySelector(".assistant-voice-yandex-key").value.trim());
       const searchMode = settingsRoot.querySelector(".assistant-search-mode").value;
       writeStored(SEARCH_KEY, searchMode === "gemini" || searchMode === "groq" || searchMode === "openai" || searchMode === "yandex" || searchMode === "both" ? searchMode : "off");
       setMemory(settingsRoot.querySelector(".assistant-memory").value.split("\n"));
@@ -645,6 +655,7 @@
     foldState("openrouter", openrouterKey() ? "Задан" : "Не задан");
     foldState("giga", gigaKey() ? "Задан" : "Не задан");
     foldState("yandex", yandexReady() ? "Задан" : "Не задан");
+    foldState("voice", ({ gemini: "Gemini", yandex: "Яндекс" })[readStored(VOICE_OUT_KEY, "browser")] || "Браузер");
     foldState("search", readStored(SEARCH_KEY, searchDefault()) === "off" ? "Выключен" : "Включён");
   }
 
@@ -662,6 +673,9 @@
     settingsRoot.querySelector(".assistant-giga-key").value = readStored(GIGA_KEY_KEY, "");
     settingsRoot.querySelector(".assistant-yandex-url").value = readStored(YANDEX_URL_KEY, "");
     settingsRoot.querySelector(".assistant-yandex-secret").value = readStored(YANDEX_SECRET_KEY, "");
+    settingsRoot.querySelector(".assistant-voice-out").value = readStored(VOICE_OUT_KEY, "browser");
+    settingsRoot.querySelector(".assistant-voice-gemini-key").value = readStored(VOICE_GEMINI_KEY_KEY, "");
+    settingsRoot.querySelector(".assistant-voice-yandex-key").value = readStored(VOICE_YANDEX_KEY_KEY, "");
     settingsRoot.querySelector(".assistant-search-mode").value = readStored(SEARCH_KEY, searchDefault());
     settingsRoot.querySelector(".assistant-use-groq").checked = !providerOff("groq");
     settingsRoot.querySelector(".assistant-use-openai").checked = !providerOff("openai");
@@ -3265,6 +3279,9 @@
     ask: text => ask(text),
     openaiKey: () => openaiKey(),
     groqKey: () => readStored(KEY_KEY, ""),
+    voiceOut: () => readStored(VOICE_OUT_KEY, "browser"),
+    geminiVoiceKey: () => readStored(VOICE_GEMINI_KEY_KEY, ""),
+    yandexVoiceKey: () => readStored(VOICE_YANDEX_KEY_KEY, ""),
     note: text => { ensureSheet(); setNote(text); },
     level: value => { if (sheet) setLevel(value); },
     listening: on => { ensureSheet(); setListening(on); },
