@@ -355,5 +355,17 @@
     start(h);
   }
 
-  window.assistantVoice = { toggle, stop, isActive: () => active };
+  // Проверка ключа тем же запросом, что и голосовой режим. Сессия живёт минуту и нигде не используется.
+  async function checkKey(key) {
+    const response = await fetch(SECRETS_URL, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 60 }, session: sessionConfig() })
+    });
+    let message = "";
+    try { const body = await response.json(); message = (body.error && body.error.message) || ""; } catch (error) { /* ответ не JSON */ }
+    return { ok: response.ok, status: response.status, message: String(message).slice(0, 160) };
+  }
+
+  window.assistantVoice = { toggle, stop, isActive: () => active, checkKey };
 })();

@@ -538,15 +538,25 @@
     const out = settingsRoot && settingsRoot.querySelector(".assistant-openai-test-result");
     if (!out) return;
     const key = openaiKey();
-    if (!key) { out.textContent = "OpenAI: ключ не задан, связь не проверялась."; return; }
-    out.textContent = "OpenAI: проверяю связь…";
+    const show = text => { out.textContent = hideKeys(text); };
+    if (!key) { show("OpenAI: ключ не задан, связь не проверялась."); return; }
+    show("OpenAI: проверяю связь…");
+    // 1. Сеть: запрос без ключа и без чтения ответа. Если он прошёл, адрес доступен, даже когда ответ странице не виден.
     try {
-      const response = await fetch("https://api.openai.com/v1/models", { headers: { Authorization: "Bearer " + key } });
-      if (response.ok) out.textContent = "OpenAI: связь есть, ключ принят.";
-      else if (response.status === 401) out.textContent = "OpenAI: ключ не принят (401). Проверьте ключ в настройках.";
-      else out.textContent = "OpenAI: ответ " + response.status + ". Доступ закрыт или ограничен.";
+      await fetch("https://api.openai.com/v1/realtime/client_secrets", { mode: "no-cors" });
     } catch (error) {
-      out.textContent = "OpenAI: связи нет или запрос заблокирован (" + ((error && error.message) || "сетевая ошибка") + ").";
+      show("OpenAI: сети нет или адрес заблокирован (" + ((error && error.message) || "сетевая ошибка") + "). Ключ не проверялся.");
+      return;
+    }
+    // 2. Ключ: тот же запрос, что делает голосовой режим, поэтому результат совпадает с тем, что будет при разговоре.
+    if (!(window.assistantVoice && window.assistantVoice.checkKey)) { show("OpenAI: сеть есть. Ключ не проверен: голосовой модуль не загружен."); return; }
+    try {
+      const result = await window.assistantVoice.checkKey(key);
+      if (result.ok) show("OpenAI: сеть есть, ключ принят.");
+      else if (result.status === 401) show("OpenAI: сеть есть, ключ не принят (401). Проверьте ключ в настройках.");
+      else show("OpenAI: сеть есть, ключ не проверен: ответ " + result.status + (result.message ? " (" + result.message + ")" : "") + ".");
+    } catch (error) {
+      show("OpenAI: сеть есть, но ответ не получен (" + ((error && error.message) || "ошибка") + "). Ключ не проверен.");
     }
   }
 
@@ -670,7 +680,16 @@
     setSettingsNote(readStored(KEY_KEY, "") ? "" : "Ключ Groq ещё не задан. Укажите его во вкладке «Ассистент» в Настройках.");
   }
 
-  function setNote(text) { sheet.querySelector(".assistant-note").textContent = text; }
+  // Сохранённые ключи в тексте, который показываем, не выводим: заменяем точками (короткие совпадения не трогаем).
+  function hideKeys(text) {
+    let out = String(text == null ? "" : text);
+    for (const key of [KEY_KEY, BACKUP_KEY_KEY, GIGA_KEY_KEY, OPENAI_KEY_KEY, OPENROUTER_KEY_KEY]) {
+      const value = readStored(key, "").trim();
+      if (value.length >= 8) out = out.split(value).join("•••");
+    }
+    return out;
+  }
+  function setNote(text) { sheet.querySelector(".assistant-note").textContent = hideKeys(text); }
   // Полоска уровня и для встроенного распознавания: отдельный поток микрофона, только для чтения сигнала.
   // Нет доступа или анализатора: распознавание работает как раньше, без полоски.
   let levelRun = null;
