@@ -294,6 +294,14 @@
     if (wasActive && hooks) hooks.listening(false);
   }
 
+  // Ошибка подключения: статус и причина в одной строке. Ключ и тело ответа не выводятся целиком.
+  function connectFailText(error) {
+    const message = error && error.message ? String(error.message) : "";
+    if ((error && error.status === 401) || /код 401/.test(message)) return "Не удалось подключиться: ключ не принят (401)";
+    if (error && error.name === "TypeError") return "Не удалось подключиться: нет сети на головном устройстве";
+    return "Не удалось подключиться: " + (message || "ошибка");
+  }
+
   async function start(h) {
     hooks = h;
     if (!available()) { note("На этой магнитоле голосовой режим недоступен: нет доступа к микрофону."); return; }
@@ -309,7 +317,11 @@
         body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 600 }, session: sessionConfig() })
       });
       const secret = await secretResponse.json();
-      if (!secretResponse.ok) throw new Error((secret.error && secret.error.message) || "сервер не выдал сессию");
+      if (!secretResponse.ok) {
+        const failure = new Error((secret.error && secret.error.message) || "сервер не выдал сессию");
+        failure.status = secretResponse.status;
+        throw failure;
+      }
 
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       if (!active) { stopTracks(); return; }   // чат закрыли, пока спрашивали доступ к микрофону
@@ -345,7 +357,7 @@
       }
       await pc.setRemoteDescription({ type: "answer", sdp: await sdpResponse.text() });
     } catch (error) {
-      note("Голос не подключился: " + (error && error.message ? error.message : "ошибка"));
+      note(connectFailText(error));
       stop();
     }
   }
