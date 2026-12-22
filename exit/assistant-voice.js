@@ -57,8 +57,7 @@
     busy = true;
     note("Думаю…");
     try {
-      await hooks.ask(text);
-      const reply = plain(hooks.lastReply());
+      const reply = plain(await hooks.ask(text));
       if (reply) send({ type: "response.create", response: { instructions: "Прочитай вслух дословно, без добавлений: " + reply } });
     } catch (error) {
       note("Не получилось ответить.");
@@ -421,9 +420,10 @@
       const text = await groqTranscribe(blob, key);
       if (!text) { note("Ничего не расслышал."); return; }
       note("Думаю…");
-      await hooks.ask(text);
+      const reply = await hooks.ask(text);
+      if (!reply) { note("Ответа не было, причина в чате."); return; }
       note("Озвучиваю…");
-      const problem = await groqSpeak(plain(hooks.lastReply()));
+      const problem = await groqSpeak(plain(reply));
       note(problem || "");
     } catch (error) {
       note("Распознавание не сработало" + (error.status ? " (код " + error.status + ")" : "") + ".");
@@ -562,5 +562,11 @@
     return { ok: response.ok, status: response.status, message: String(message).slice(0, 160) };
   }
 
-  window.assistantVoice = { toggle, stop, isActive: () => active || !!groqRecorder, checkKey };
+  // Проверка озвучки из настроек: короткая фраза выбранным голосом. Без микрофона и без OpenAI.
+  function checkSpeech() {
+    hooks = window.assistantVoiceHooks;
+    return groqSpeak("Проверка озвучки.");
+  }
+
+  window.assistantVoice = { toggle, stop, isActive: () => active || !!groqRecorder, checkKey, checkSpeech };
 })();

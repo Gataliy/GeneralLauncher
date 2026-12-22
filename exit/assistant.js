@@ -462,7 +462,8 @@
     FOLD_BLOCK("Голос ответа", "voice",
       FIELD_ROW("Озвучка", "Для запасного голоса через Groq. Голос Realtime не меняется", '<select class="assistant-voice-out"><option value="browser">Браузер</option><option value="gemini">Gemini</option><option value="yandex">Яндекс</option></select>') +
       FIELD_ROW("Ключ Gemini", "Для озвучки Gemini. Уходит только на generativelanguage.googleapis.com", SECRET_FIELD("assistant-voice-gemini-key")) +
-      FIELD_ROW("Ключ SpeechKit", "Для озвучки Яндексом. Уходит только на адреса Яндекса", SECRET_FIELD("assistant-voice-yandex-key"))) +
+      FIELD_ROW("Ключ SpeechKit", "Для озвучки Яндексом. Уходит только на адреса Яндекса", SECRET_FIELD("assistant-voice-yandex-key")) +
+      '<div class="set-row set-actions"><button type="button" class="assistant-voice-test">Проверить озвучку</button></div>') +
     FOLD_BLOCK("Поиск и память", "search",
       FIELD_ROW("Поиск в интернете", "Для вопросов о новостях, ценах и фактах", '<select class="assistant-search-mode"><option value="off">Выключен</option><option value="gemini">Gemini с поиском Google</option><option value="groq">Groq (встроенный поиск, ключ Groq)</option><option value="openai">OpenAI (встроенный поиск, ключ OpenAI)</option><option value="both">Groq и ChatGPT вместе (объединить ответы)</option><option value="yandex">Yandex Search API (через функцию)</option></select>') +
       FIELD_ROW("Что ассистент помнит", "По одной записи в строке", '<textarea class="assistant-memory" rows="4"></textarea>') +
@@ -594,6 +595,7 @@
     settingsRoot = container;
     container.innerHTML = SETTINGS_FORM;
     container.querySelector(".assistant-save").addEventListener("click", saveSettings);
+    container.querySelector(".assistant-voice-test").addEventListener("click", testVoice);
     container.querySelector(".assistant-mic-test").addEventListener("click", () => { testMicrophone(); checkOpenAi(); });
     container.querySelector(".assistant-summaries").addEventListener("click", event => {
       const button = event.target.closest ? event.target.closest(".assistant-summary-del") : null;
@@ -613,6 +615,13 @@
     };
     fillSettings();
   };
+
+  // Сохраняет настройки и проигрывает короткую фразу выбранным голосом. Результат — в строке настроек.
+  function testVoice() {
+    saveSettings();
+    setSettingsNote("Проверяю озвучку…");
+    window.assistantVoice.checkSpeech().then(problem => setSettingsNote(problem || "Озвучка работает."));
+  }
 
   function saveSettings() {
       writeStored(KEY_KEY, settingsRoot.querySelector(".assistant-key").value.trim());
@@ -3275,8 +3284,21 @@
   }
 
   // Мост для assistant-voice.js: разговор голосом идёт через ту же ask(), что и текст.
+  // Ответ берётся по номеру хода этой реплики (data-turn), а не «последний в ленте». Если ответа не было
+  // (ошибка, нет провайдера), вернётся пустая строка, и голос не повторит чужой ответ.
+  function replyForTurn(turn) {
+    if (!sheet) return "";
+    const bubble = sheet.querySelector('.assistant-entry[data-turn="' + turn + '"] .assistant-msg.assistant');
+    return bubble ? bubble.textContent : "";
+  }
   window.assistantVoiceHooks = {
-    ask: text => ask(text),
+    ask: async text => {
+      // ask() берёт номер хода синхронно, до первого await, поэтому читаем его сразу после вызова.
+      const pending = ask(text);
+      const turn = turnSeq;
+      await pending;
+      return replyForTurn(turn);
+    },
     openaiKey: () => openaiKey(),
     groqKey: () => readStored(KEY_KEY, ""),
     voiceOut: () => readStored(VOICE_OUT_KEY, "browser"),
@@ -3284,11 +3306,7 @@
     yandexVoiceKey: () => readStored(VOICE_YANDEX_KEY_KEY, ""),
     note: text => { ensureSheet(); setNote(text); },
     level: value => { if (sheet) setLevel(value); },
-    listening: on => { ensureSheet(); setListening(on); },
-    lastReply: () => {
-      const items = sheet ? sheet.querySelectorAll(".assistant-msg.assistant") : [];
-      return items.length ? items[items.length - 1].textContent : "";
-    }
+    listening: on => { ensureSheet(); setListening(on); }
   };
 
   // Фильтр слияния плашки и значка: невидимый SVG в документе, на него ссылается CSS (#assistant-cover.has-pill).
