@@ -333,6 +333,9 @@
   const YANDEX_TTS_URL = "https://tts.api.cloud.yandex.net/speech/v1/tts:synthesize";
   const YANDEX_VOICE = "alena";
 
+  // Текст для случая, когда проверку отменили или озвучка не ответила вовремя (см. testVoice в assistant.js).
+  const SPEAK_TIMEOUT_TEXT = "Озвучка не ответила за 10 секунд.";
+
   function browserSpeak(text) {
     if (!text || !window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") return null;
     try {
@@ -370,12 +373,13 @@
     return player.play().then(() => null, () => "Не удалось воспроизвести озвучку.");
   }
 
-  async function geminiSpeak(text) {
+  async function geminiSpeak(text, signal) {
     const key = hooks.geminiVoiceKey();
     if (!key) return "Ключ Gemini для озвучки не задан.";
     const response = await fetch(GEMINI_TTS_URL, {
       method: "POST",
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      signal: signal,
       body: JSON.stringify({
         contents: [{ parts: [{ text: text }] }],
         generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_VOICE } } } }
@@ -385,30 +389,34 @@
     const data = await response.json();
     const part = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0];
     if (!part || !part.inlineData || !part.inlineData.data) return "Озвучка Gemini вернула пустой ответ.";
+    if (signal && signal.aborted) return SPEAK_TIMEOUT_TEXT;
     return playBlob(wavFromPcm16(base64ToBytes(part.inlineData.data), 24000));
   }
 
-  async function yandexSpeak(text) {
+  async function yandexSpeak(text, signal) {
     const key = hooks.yandexVoiceKey();
     if (!key) return "Ключ SpeechKit для озвучки не задан.";
     const response = await fetch(YANDEX_TTS_URL, {
       method: "POST",
       headers: { Authorization: "Api-Key " + key, "Content-Type": "application/x-www-form-urlencoded" },
+      signal: signal,
       body: new URLSearchParams({ text: text, lang: "ru-RU", voice: YANDEX_VOICE, format: "oggopus" })
     });
     if (!response.ok) return "Озвучка Яндекса не сработала (код " + response.status + ").";
-    return playBlob(await response.blob());
+    const blob = await response.blob();
+    if (signal && signal.aborted) return SPEAK_TIMEOUT_TEXT;
+    return playBlob(blob);
   }
 
-  async function groqSpeak(text) {
+  async function groqSpeak(text, signal) {
     if (!text) return null;
     const mode = hooks.voiceOut ? hooks.voiceOut() : "browser";
     try {
-      if (mode === "gemini") return await geminiSpeak(text);
-      if (mode === "yandex") return await yandexSpeak(text);
+      if (mode === "gemini") return await geminiSpeak(text, signal);
+      if (mode === "yandex") return await yandexSpeak(text, signal);
       return browserSpeak(text);
     } catch (error) {
-      return "Озвучка не сработала: нет сети или доступа.";
+      return signal && signal.aborted ? SPEAK_TIMEOUT_TEXT : "Озвучка не сработала: нет сети или доступа.";
     }
   }
 
@@ -563,9 +571,9 @@
   }
 
   // Проверка озвучки из настроек: короткая фраза выбранным голосом. Без микрофона и без OpenAI.
-  function checkSpeech() {
+  function checkSpeech(signal) {
     hooks = window.assistantVoiceHooks;
-    return groqSpeak("Проверка озвучки.");
+    return groqSpeak("Проверка озвучки.", signal);
   }
 
   window.assistantVoice = { toggle, stop, isActive: () => active || !!groqRecorder, checkKey, checkSpeech };

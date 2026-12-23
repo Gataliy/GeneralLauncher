@@ -617,10 +617,23 @@
   };
 
   // Сохраняет настройки и проигрывает короткую фразу выбранным голосом. Результат — в строке настроек.
+  // Повторное нажатие отменяет прежнюю проверку, и в строке остаётся результат только последней.
+  // Если озвучка не ответила за 10 секунд, проверка завершается сама.
+  let voiceTestSeq = 0;
+  let voiceTestAbort = null;
   function testVoice() {
     saveSettings();
+    if (voiceTestAbort) voiceTestAbort.abort();
+    const controller = new AbortController();
+    voiceTestAbort = controller;
+    const seq = ++voiceTestSeq;
+    const timer = setTimeout(() => controller.abort(), 10000);
     setSettingsNote("Проверяю озвучку…");
-    window.assistantVoice.checkSpeech().then(problem => setSettingsNote(problem || "Озвучка работает."));
+    window.assistantVoice.checkSpeech(controller.signal).then(problem => {
+      clearTimeout(timer);
+      if (seq !== voiceTestSeq) return;
+      setSettingsNote(problem || "Озвучка работает.");
+    });
   }
 
   function saveSettings() {
